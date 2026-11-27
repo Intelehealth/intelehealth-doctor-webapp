@@ -387,6 +387,21 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   box-shadow: none;
 }
 
+// NCD Screening card: first card in the content panel, scrolling with the other cards.
+.vs2-ncd {
+  flex: 0 0 auto;
+  margin-top: 18px;
+}
+
+.vs2-page.vs2-page-has-ncd {
+  overflow-y: auto;
+
+  .vs2-body {
+    flex: 0 0 auto;
+    height: calc(100vh - #{$app-header-h} - 32px);
+  }
+}
+
 .vs2-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -629,45 +644,86 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   color: $navy;
 }
 
+// Vitals / Diagnostics: separate cards with a green left edge (per design)
 .vs2-vitals-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  border-top: 1px solid $border;
-  border-left: 1px solid $border;
-  border-radius: 8px;
-  overflow: hidden;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 8px;
 }
 
 .vs2-vital-cell {
-  border-right: 1px solid $border;
-  border-bottom: 1px solid $border;
-  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  position: relative;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 12px;
-    bottom: 12px;
-    width: 3px;
-    border-radius: 3px;
-    background: $green;
-  }
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  background: $card-bg;
+  border-left: 2px solid $green;
+  border-radius: 6px;
 }
 
 .vs2-vital-label {
-  color: $grey-text;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: $navy;
 }
 
 .vs2-vital-value {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
+  line-height: 1.4;
   color: $navy;
+}
+
+// NCD: Blood Pressure readings under the vitals grid
+.vs2-subhead.vs2-bp-title {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 22px 0 10px;
+}
+
+.vs2-bp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.vs2-bp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: #f3f1ff;
+  border-left: 2px solid $green;
+  border-radius: 6px;
+}
+
+.vs2-vital-cell.vs2-ncd-highlight {
+  background: #f3f1ff;
+}
+
+.vs2-bp-label {
+  font-size: 14px;
+  line-height: 1.4;
+  color: $navy;
+}
+
+.vs2-bp-value {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: $navy;
+}
+
+@media (max-width: 768px) {
+  .vs2-vitals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vs2-bp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .vs2-thumb-row,
@@ -2698,6 +2754,9 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   .vs2-body {
     flex-direction: column;
     overflow: visible;
+  }
+  .vs2-page.vs2-page-has-ncd .vs2-body {
+    height: auto;
   }
   .vs2-sidebar {
     flex-basis: auto;

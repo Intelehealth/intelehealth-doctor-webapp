@@ -295,6 +295,54 @@
   color: var(--color-darkestBlue);
 }
 
+// NCD: Blood Pressure readings under the vitals list
+.bp-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-darkestBlue);
+  margin: 22px 0 10px;
+}
+
+.bp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.bp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: #f3f1ff;
+  border-left: 2px solid #34c08a;
+  border-radius: 6px;
+}
+
+.items-list li.ncd-highlight {
+  background: #f3f1ff;
+}
+
+.bp-label {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-darkestBlue);
+}
+
+.bp-value {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-darkestBlue);
+}
+
+@media (max-width: 768px) {
+  .bp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .items-list {
   font-family: DM Sans;
   font-size: 16px;
