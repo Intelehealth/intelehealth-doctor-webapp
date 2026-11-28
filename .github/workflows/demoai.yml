@@ -1,9 +1,11 @@
 name: Demoai
+
 on:
   workflow_dispatch:  # Run manually only from the Actions tab
   push:
     branches:
       - master
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -11,6 +13,12 @@ jobs:
       # Upload to /tmp with a unique name so an old, root-owned file in the
       # deploy folder can never block the upload again.
       REMOTE_IMAGE: /tmp/webapp_image-${{ github.run_id }}.tar.gz
+      DEPLOY_DIR: /home/ubuntu/deploy/webapp
+      ENV_FILE_NAME: demoai.env
+      CONTAINER_NAME: webapp-container
+      HOST_PORT: "81"
+      # Docker network shared with the OpenMRS / ida6 containers on the demoai host.
+      # Confirm on the server with: docker network ls
       DOCKER_NETWORK: openmrs-demoai_default
 
     steps:
@@ -28,15 +36,29 @@ jobs:
 
       - name: Ensure remote deployment directory exists
         run: |
-          ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "mkdir -p /home/ubuntu/deploy/webapp"
+          ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "mkdir -p $DEPLOY_DIR"
+
+      # Fail early (before the slow build) if the shared network is missing on the server
+      - name: Verify Docker network on server
+        run: |
+          if ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "docker network inspect $DOCKER_NETWORK >/dev/null 2>&1"; then
+            echo "Network $DOCKER_NETWORK exists on demoai. Containers on it:"
+            ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" \
+              "docker network inspect -f '{{range .Containers}}  {{.Name}}{{\"\\n\"}}{{end}}' $DOCKER_NETWORK"
+          else
+            echo "::error::Docker network '$DOCKER_NETWORK' not found on demoai. Available networks:"
+            ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "docker network ls"
+            exit 1
+          fi
 
       # STEP 1: Fetch the .env from the server to use during the build
       - name: Download .env via Native SCP
         run: |
-          if ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "[ -f /home/ubuntu/deploy/webapp/demoai.env ]"; then
-            scp -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}:/home/ubuntu/deploy/webapp/demoai.env" .env
+          if ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "[ -f $DEPLOY_DIR/$ENV_FILE_NAME ]"; then
+            scp -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}:$DEPLOY_DIR/$ENV_FILE_NAME" .env
+            echo "Fetched $ENV_FILE_NAME ($(wc -l < .env) lines)"
           else
-            echo "Remote .env not found. Creating an empty local fallback so the workflow can continue."
+            echo "::warning::$DEPLOY_DIR/$ENV_FILE_NAME not found. Building with an empty .env."
             : > .env
           fi
 
@@ -52,7 +74,7 @@ jobs:
           scp -i ~/.ssh/id_rsa webapp_image.tar.gz \
             "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}:$REMOTE_IMAGE"
 
-      # STEP 4: Restart the container
+      # STEP 4: Restart the container on the shared network
       - name: Deploy Container
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -62,27 +84,48 @@ jobs:
           script_stop: true
           script: |
             REMOTE_IMAGE="${{ env.REMOTE_IMAGE }}"
-            mkdir -p /home/ubuntu/deploy/webapp
-            [ -f /home/ubuntu/deploy/webapp/demoai.env ] || touch /home/ubuntu/deploy/webapp/demoai.env
+            DEPLOY_DIR="${{ env.DEPLOY_DIR }}"
+            ENV_FILE="$DEPLOY_DIR/${{ env.ENV_FILE_NAME }}"
+            CONTAINER_NAME="${{ env.CONTAINER_NAME }}"
+            HOST_PORT="${{ env.HOST_PORT }}"
+            DOCKER_NETWORK="${{ env.DOCKER_NETWORK }}"
+
+            # Check again right before swapping, so the old container is never
+            # removed if the network has disappeared.
+            docker network inspect "$DOCKER_NETWORK" >/dev/null 2>&1 \
+              || { echo "Network $DOCKER_NETWORK not found on this host"; docker network ls; exit 1; }
+
+            mkdir -p "$DEPLOY_DIR"
+            [ -f "$ENV_FILE" ] || touch "$ENV_FILE"
 
             gunzip -c "$REMOTE_IMAGE" | docker load
             rm -f "$REMOTE_IMAGE"
 
-            docker stop webapp-container || true
-            docker rm webapp-container || true
+            docker stop "$CONTAINER_NAME" || true
+            docker rm "$CONTAINER_NAME" || true
 
             # Note: We still mount the .env at runtime just in case
             # your Node server (SSR) or Docker entrypoint needs it.
             docker run -d \
-              --name webapp-container \
-              -p 81:80 \
-              --network: openmrs-demoai_default\ 
-              --env-file /home/ubuntu/deploy/webapp/demoai.env \
+              --name "$CONTAINER_NAME" \
+              --restart unless-stopped \
+              --network "$DOCKER_NETWORK" \
+              -p "$HOST_PORT:80" \
+              --env-file "$ENV_FILE" \
               intelehealth-webapp:latest
 
-            docker image prune -f
-
-              --env-file /home/ubuntu/deploy/webapp/demoai.env \
-              intelehealth-webapp:latest
+            # Health check: container still running and attached to the network
+            sleep 5
+            if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ]; then
+              echo "Container failed to start. Last logs:"
+              docker logs --tail 50 "$CONTAINER_NAME" || true
+              exit 1
+            fi
+            if ! docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$CONTAINER_NAME" \
+                 | grep -qw -- "$DOCKER_NETWORK"; then
+              echo "Container $CONTAINER_NAME is not attached to $DOCKER_NETWORK"
+              exit 1
+            fi
+            echo "$CONTAINER_NAME is running on network $DOCKER_NETWORK (port $HOST_PORT)"
 
             docker image prune -f
