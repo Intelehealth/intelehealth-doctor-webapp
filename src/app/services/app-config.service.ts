@@ -38,6 +38,8 @@ export class AppConfigService {
   public ai_llm_recording: { ai_video?: boolean; ai_audio?: boolean };
   public namco_referral_section: boolean;
   public visit_summary_v2_section: boolean;
+  public ncd_section: boolean;
+  public mobilab_section: boolean;
   public prescription_notes_section: boolean;
   public prescription_notes: { specialty: string; notes: string[]; is_enabled: boolean }[];
   constructor(private http: HttpClient) { }

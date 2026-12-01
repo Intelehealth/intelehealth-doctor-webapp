@@ -63,6 +63,7 @@ import { PrescriptionNotesComponent } from './admin-actions/prescription-notes/p
 import { NamcoReferralComponent } from './admin-actions/namco-referral/namco-referral.component';
 import { VisitSummaryV2ConfigComponent } from './admin-actions/visit-summary-v2/visit-summary-v2.component';
 import { NcdComponent } from './admin-actions/ncd/ncd.component';
+import { MobilabComponent } from './admin-actions/mobilab/mobilab.component';
 
 
 // AoT requires an exported function for factories
@@ -193,6 +194,10 @@ const routes: Routes = [
             component: NcdComponent
           },
           {
+            path: 'mobilab',
+            component: MobilabComponent
+          },
+          {
             path: '',
             component: AdminActionsComponent
           }
@@ -238,6 +243,7 @@ const routes: Routes = [
     NamcoReferralComponent,
     VisitSummaryV2ConfigComponent,
     NcdComponent,
+    MobilabComponent,
     QmsComponent
   ],
   imports: [
