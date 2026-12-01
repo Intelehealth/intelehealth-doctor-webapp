@@ -877,6 +877,12 @@
   </div>
 </section>
 
+<!-- ABDM: doctor's additional documents (shared as "Health Document"); renders only when abha_section is on -->
+<app-abdm-doctor-documents layout="section"
+  [patientUuid]="patientUuid" [visitUuid]="visitUuid" [encounterUuid]="visitNoteUuid"
+  [readonly]="visitCompleted || visitReferred">
+</app-abdm-doctor-documents>
+
 <div class="vs2-share-row">
   <button class="vs2-btn-primary" (click)="sharePrescription()">
     {{ prescriptionShared ? 'Update Prescription' : 'Share Prescription' }}

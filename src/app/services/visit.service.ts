@@ -11,7 +11,6 @@ export class VisitService {
 
   private baseURL = environment.baseURL;
   private baseURLMindmap = environment.mindmapURL;
-  private baseURLAbha = environment.abhaURL;
   public isVisitSummaryShow: boolean = false;
   public isHelpButtonShow: boolean = false;
   public triggerAction: Subject<any> = new Subject();
@@ -228,6 +227,16 @@ export class VisitService {
       let value = JSON.parse(data.value.toString());
       data.value = value["en"];
     }
+    // Some obs arrive HTML-escaped ("&lt;b&gt;", "&lt;br/&gt;"), but the
+    // visit-summary parsers split on the real tags, so decode the entities first.
+    if (typeof data?.value === 'string' && /&(lt|gt|amp|quot|#39);/.test(data.value)) {
+      data.value = data.value
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&');
+    }
     return data;
   }
 
@@ -347,16 +356,6 @@ export class VisitService {
    addInstructionRemarks(json: Object) : Observable<any>{
     return this.http.post(`${this.baseURLMindmap}/instructionRemarks`, json);
    }
-
-  /**
-   * Post visit data to abdm
-   * @param {any} json - Attribute payload
-   * @return {Observable<any>}
-   */
-  postVisitToABDM(json: any): Observable<any> {
-    const url = `${this.baseURLAbha}/abha/post-care-context`
-    return this.http.post(url, json);
-  }
 
   formatMedicineDisplay(medicine: string, uuid?: string): object {
     const splitMed = medicine?.split?.(':');
