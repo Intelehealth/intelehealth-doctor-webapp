@@ -227,6 +227,16 @@ export class VisitService {
       let value = JSON.parse(data.value.toString());
       data.value = value["en"];
     }
+    // Some obs arrive HTML-escaped ("&lt;b&gt;", "&lt;br/&gt;"), but the
+    // visit-summary parsers split on the real tags, so decode the entities first.
+    if (typeof data?.value === 'string' && /&(lt|gt|amp|quot|#39);/.test(data.value)) {
+      data.value = data.value
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&');
+    }
     return data;
   }
 
