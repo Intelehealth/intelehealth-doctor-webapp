@@ -2535,6 +2535,12 @@
                 </div>
               </form>
             </mat-expansion-panel>
+
+            <!-- ABDM: doctor's additional documents (shared as "Health Document"); renders only when abha_section is on -->
+            <app-abdm-doctor-documents *ngIf="visitNotePresent" layout="panel"
+              [patientUuid]="visit?.patient?.uuid" [visitUuid]="visit?.uuid" [encounterUuid]="visitNotePresent?.uuid"
+              [readonly]="isMCCUser || !isVisitNoteProvider || visitEnded || !!visitCompleted">
+            </app-abdm-doctor-documents>
           </mat-accordion>
         </div>
       </div>

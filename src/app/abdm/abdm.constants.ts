@@ -37,3 +37,15 @@ export const ABDM_API = {
   POST_CARE_CONTEXT: '/post-care-context',
   VISIT_CARE_CONTEXT: '/visit/carecontext',
 };
+
+/**
+ * Doctor uploaded documents (shared with ABDM as the "Health Document" HI type).
+ * Stored as complex OpenMRS obs on the visit-note encounter.
+ */
+export const ABDM_DOCTOR_DOCUMENT = {
+  CONCEPT_UUID: '173ff1b6-8bc0-4d2f-b273-1fcf0c5c9454',
+  ALLOWED_EXTENSIONS: ['.pdf'],
+  ACCEPT: '.pdf',
+  MAX_FILE_SIZE: 5 * 1024 * 1024, // 5 MB
+  DEFAULT_FILE_NAME: 'document.pdf',
+};
