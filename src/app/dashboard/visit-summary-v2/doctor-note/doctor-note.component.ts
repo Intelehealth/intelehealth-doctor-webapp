@@ -188,8 +188,25 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     private abdmService: AbdmService
   ) {}
 
-  /** HI types picked in the ABDM popup for the current share; sent when the visit is completed. */
-  private abdmHiTypes: string[] = [];
+  private isAiSectionOn(key: string): boolean {
+    return this.appConfigService?.ai_llm?.[key] === true;
+  }
+
+  get showAiAdvice(): boolean {
+    return this.isAiSectionOn('ai_ttx_advice');
+  }
+
+  get showAiTests(): boolean {
+    return this.isAiSectionOn('ai_ttx_investigation');
+  }
+
+  get showAiReferral(): boolean {
+    return this.isAiSectionOn('ai_ttx_referral');
+  }
+
+  get showAiFollowUp(): boolean {
+    return this.isAiSectionOn('ai_ttx_followup');
+  }
 
   private getPatientOpenMrsId(): string {
     const identifiers = (this.patientInfo as any)?.identifiers || [];

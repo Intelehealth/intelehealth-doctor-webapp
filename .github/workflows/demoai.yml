@@ -1,17 +1,37 @@
 name: Demoai
 
 on:
-  workflow_dispatch:  # Run manually only from the Actions tab
-  push:
-    branches:
-      - development_master
+  workflow_dispatch: # Run manually only from the Actions tab
+
+permissions:
+  contents: read
+
+# Never run two deployments to the same server at once
+concurrency:
+  group: demoai-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # gives "bash -eo pipefail" on every run step
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     env:
+      SSH_TARGET: ${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}
+      IMAGE_NAME: intelehealth-webapp
+      IMAGE_TAG: ${{ github.sha }}
       # Upload to /tmp with a unique name so an old, root-owned file in the
       # deploy folder can never block the upload again.
       REMOTE_IMAGE: /tmp/webapp_image-${{ github.run_id }}.tar.gz
+      DEPLOY_DIR: /home/ubuntu/deploy/webapp
+      ENV_FILE_NAME: demoai.env
+      CONTAINER_NAME: webapp-container
+      HOST_PORT: "81"
+      # Docker network shared with the OpenMRS / ida6 containers on the demoai host.
+      # Confirm on the server with: docker network ls
+      DOCKER_NETWORK: openmrs-demoai_default
 
     steps:
       - name: Checkout Code
@@ -28,55 +48,136 @@ jobs:
 
       - name: Ensure remote deployment directory exists
         run: |
-          ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "mkdir -p /home/ubuntu/deploy/webapp"
+          ssh -i ~/.ssh/id_rsa "$SSH_TARGET" "mkdir -p $DEPLOY_DIR"
 
-      # STEP 1: Fetch the .env from the server to use during the build
-      - name: Download .env via Native SCP
+      # Fail early (before the slow build) if the shared network is missing on the server
+      - name: Verify Docker network on server
         run: |
-          if ssh -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}" "[ -f /home/ubuntu/deploy/webapp/demoai.env ]"; then
-            scp -i ~/.ssh/id_rsa "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}:/home/ubuntu/deploy/webapp/demoai.env" .env
+          if ssh -i ~/.ssh/id_rsa "$SSH_TARGET" "docker network inspect $DOCKER_NETWORK >/dev/null 2>&1"; then
+            echo "Network $DOCKER_NETWORK exists on demoai. Containers on it:"
+            ssh -i ~/.ssh/id_rsa "$SSH_TARGET" \
+              "docker network inspect -f '{{range .Containers}}  {{.Name}}{{\"\\n\"}}{{end}}' $DOCKER_NETWORK"
           else
-            echo "Remote .env not found. Creating an empty local fallback so the workflow can continue."
-            : > .env
+            echo "::error::Docker network '$DOCKER_NETWORK' not found on demoai. Available networks:"
+            ssh -i ~/.ssh/id_rsa "$SSH_TARGET" "docker network ls"
+            exit 1
           fi
 
-      # STEP 2: Build the Docker image (Dockerfile will now find the .env)
+      # STEP 1: Fetch the .env from the server to use during the build
+      - name: Download .env via SCP
+        run: |
+          if ssh -i ~/.ssh/id_rsa "$SSH_TARGET" "[ -f $DEPLOY_DIR/$ENV_FILE_NAME ]"; then
+            scp -i ~/.ssh/id_rsa "$SSH_TARGET:$DEPLOY_DIR/$ENV_FILE_NAME" .env
+            echo "Fetched $ENV_FILE_NAME ($(wc -l < .env) lines)"
+          else
+            echo "::error::$DEPLOY_DIR/$ENV_FILE_NAME not found on demoai. Create it before deploying."
+            exit 1
+          fi
+
+      # STEP 2: Build the Docker image (tagged with the commit SHA for rollback, plus latest)
       - name: Build and Save Docker Image
         run: |
-          docker build -t intelehealth-webapp:latest .
-          docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
+          docker build -t "$IMAGE_NAME:$IMAGE_TAG" -t "$IMAGE_NAME:latest" .
+          docker save "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest" | gzip > webapp_image.tar.gz
 
       # STEP 3: Transfer the built image to the server's /tmp
       - name: Upload Image to Server
         run: |
-          scp -i ~/.ssh/id_rsa webapp_image.tar.gz \
-            "${{ secrets.REMOTE_USER }}@${{ secrets.DEMOAI_HOST }}:$REMOTE_IMAGE"
+          scp -i ~/.ssh/id_rsa webapp_image.tar.gz "$SSH_TARGET:$REMOTE_IMAGE"
 
-      # STEP 4: Restart the container
+      # STEP 4: Swap the container, health-check it, and roll back automatically on failure
       - name: Deploy Container
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.DEMOAI_HOST }}
           username: ${{ secrets.REMOTE_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script_stop: true
           script: |
+            set -eo pipefail
+
             REMOTE_IMAGE="${{ env.REMOTE_IMAGE }}"
-            mkdir -p /home/ubuntu/deploy/webapp
-            [ -f /home/ubuntu/deploy/webapp/demoai.env ] || touch /home/ubuntu/deploy/webapp/demoai.env
+            DEPLOY_DIR="${{ env.DEPLOY_DIR }}"
+            ENV_FILE="$DEPLOY_DIR/${{ env.ENV_FILE_NAME }}"
+            CONTAINER_NAME="${{ env.CONTAINER_NAME }}"
+            PREV_CONTAINER="${CONTAINER_NAME}-prev"
+            HOST_PORT="${{ env.HOST_PORT }}"
+            DOCKER_NETWORK="${{ env.DOCKER_NETWORK }}"
+            IMAGE_NAME="${{ env.IMAGE_NAME }}"
+            IMAGE="$IMAGE_NAME:${{ env.IMAGE_TAG }}"
+
+            # Always remove the uploaded tarball, even if a later command fails
+            trap 'rm -f "$REMOTE_IMAGE"' EXIT
+
+            # Check again right before swapping, so the old container is never
+            # touched if the network has disappeared.
+            docker network inspect "$DOCKER_NETWORK" >/dev/null 2>&1 \
+              || { echo "Network $DOCKER_NETWORK not found on this host"; docker network ls; exit 1; }
+
+            mkdir -p "$DEPLOY_DIR"
+            [ -f "$ENV_FILE" ] || touch "$ENV_FILE"
 
             gunzip -c "$REMOTE_IMAGE" | docker load
-            rm -f "$REMOTE_IMAGE"
 
-            docker stop webapp-container || true
-            docker rm webapp-container || true
+            # Keep the old container aside (stopped) so we can roll back to it
+            docker rm -f "$PREV_CONTAINER" >/dev/null 2>&1 || true
+            if docker inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+              docker stop "$CONTAINER_NAME"
+              docker rename "$CONTAINER_NAME" "$PREV_CONTAINER"
+            fi
 
-            # Note: We still mount the .env at runtime just in case
-            # your Node server (SSR) or Docker entrypoint needs it.
+            rollback() {
+              echo "Deployment failed. Last logs from the new container:"
+              docker logs --tail 50 "$CONTAINER_NAME" 2>&1 || true
+              docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+              if docker inspect "$PREV_CONTAINER" >/dev/null 2>&1; then
+                echo "Rolling back to the previous container"
+                docker rename "$PREV_CONTAINER" "$CONTAINER_NAME"
+                docker start "$CONTAINER_NAME"
+              fi
+              exit 1
+            }
+
+            # Note: the .env is also mounted at runtime in case
+            # the Node server (SSR) or Docker entrypoint needs it.
             docker run -d \
-              --name webapp-container \
-              -p 81:80 \
-              --env-file /home/ubuntu/deploy/webapp/demoai.env \
-              intelehealth-webapp:latest
+              --name "$CONTAINER_NAME" \
+              --restart unless-stopped \
+              --network "$DOCKER_NETWORK" \
+              -p "$HOST_PORT:80" \
+              --env-file "$ENV_FILE" \
+              "$IMAGE" || rollback
 
+            # Health check: container stays running and answers HTTP (up to 60s)
+            HAS_CURL=true
+            command -v curl >/dev/null 2>&1 || { HAS_CURL=false; echo "curl not found on host; skipping HTTP check"; }
+            healthy=false
+            for i in $(seq 1 12); do
+              sleep 5
+              if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null)" != "true" ]; then
+                echo "Container is not running"
+                break
+              fi
+              if [ "$HAS_CURL" = false ] || curl -fsS -o /dev/null "http://localhost:$HOST_PORT/"; then
+                healthy=true
+                break
+              fi
+              echo "Waiting for http://localhost:$HOST_PORT/ ($i/12)"
+            done
+            [ "$healthy" = true ] || rollback
+
+            NETWORKS="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$CONTAINER_NAME")"
+            echo "$NETWORKS" | grep -qw -- "$DOCKER_NETWORK" || {
+              echo "Container $CONTAINER_NAME is not attached to $DOCKER_NETWORK"
+              rollback
+            }
+
+            # Success: drop the old container
+            docker rm -f "$PREV_CONTAINER" >/dev/null 2>&1 || true
+            echo "$CONTAINER_NAME is running $IMAGE on network $DOCKER_NETWORK (port $HOST_PORT)"
+
+            # Keep the current image plus the 2 most recent previous SHA tags for manual rollback
+            docker images "$IMAGE_NAME" --format '{{.Tag}}' \
+              | grep -v -e '^latest$' -e "^${{ env.IMAGE_TAG }}$" \
+              | tail -n +3 \
+              | xargs -r -I{} docker rmi "$IMAGE_NAME:{}" || true
             docker image prune -f
