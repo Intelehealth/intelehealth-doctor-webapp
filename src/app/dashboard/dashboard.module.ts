@@ -53,6 +53,7 @@ import { SpecialistDoctorNoteComponent } from './visit-summary-v2/specialist-doc
 import { PrimaryNoteViewComponent } from './visit-summary-v2/primary-note-view/primary-note-view.component';
 import { PrimaryDoctorNoteComponent } from './visit-summary/primary-doctor-note/primary-doctor-note.component';
 import { NcdScreeningComponent } from './ncd-screening/ncd-screening.component';
+import { MobilabTestComponent } from './mobilab-test/mobilab-test.component';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(httpClient: HttpClient) {
@@ -85,6 +86,7 @@ export function HttpLoaderFactory(httpClient: HttpClient) {
     PrimaryNoteViewComponent,
     PrimaryDoctorNoteComponent,
     NcdScreeningComponent,
+    MobilabTestComponent,
   ],
   imports: [
     IhLibraryModule,

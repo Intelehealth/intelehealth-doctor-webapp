@@ -2069,12 +2069,22 @@
                     <div class="intel-accordion-title" data-test-id="divAccordionTitleInvestigations">
                       <img src="assets/svgs/test.svg" alt="" width="44px" data-test-id="imgInvestigations" />
                       <h6 class="mb-0 ml-2" data-test-id="divAccordionTitleInvestigations">
-                        {{ "Investigations" | translate }}
+                        {{ (appConfigService?.mobilab_section ? "Test" : "Investigations") | translate }}
                       </h6>
                     </div>
                   </mat-panel-title>
                   <mat-icon data-test-id="icoExpandCollapseInvestigations">{{ panel6.expanded ? "remove" : "add" }}</mat-icon>
                 </mat-expansion-panel-header>
+                <!-- Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations -->
+                <app-mobilab-test
+                  *ngIf="appConfigService?.mobilab_section; else investigationsBody"
+                  [patientUuid]="visit?.patient?.uuid"
+                  [encounterUuid]="visitNotePresent?.uuid"
+                  [tests]="tests"
+                  [readonly]="isMCCUser || !isVisitNoteProvider || !!visitEnded"
+                  (testsChange)="tests = $event">
+                </app-mobilab-test>
+                <ng-template #investigationsBody>
                 <ng-container *ngIf="!brandName" data-test-id="containerTests">
                   <ul class="items-list" *ngIf="tests.length" data-test-id="ulTestsList">
                     <li *ngFor="let t of tests; let i = index" [attr.data-test-id]="'liTestRow' + i">
@@ -2166,6 +2176,7 @@
                       </div>
                     </form>
                   </ng-container>
+                </ng-template>
               </mat-expansion-panel>
 
               <app-follow-up-instruction

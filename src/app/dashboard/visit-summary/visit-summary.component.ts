@@ -1,3 +1,4 @@
+import { MobilabService } from 'src/app/services/mobilab.service';
 import { Component, OnDestroy, OnInit, ViewChild, AfterViewInit, ElementRef, ViewContainerRef, SimpleChanges } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageTitleService } from 'src/app/core/page-title/page-title.service';
@@ -516,7 +517,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     private webrtcSvc: WebrtcService,
     private providerService: ProviderService,
     private insight: InsightService,
-    private queueService: QueueService) {
+    private queueService: QueueService,
+    private mobilabService: MobilabService) {
     Object.keys(this.appConfigService.patient_registration).forEach(obj => {
       this.patientRegFields.push(...this.appConfigService.patient_registration[obj].filter((e: { is_enabled: any; }) => e.is_enabled).map((e: { name: any; }) => e.name));
     });
@@ -3019,10 +3021,15 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             ? (new Date().getTime() - this.consultationStartTime.getTime()) / 1000 // duration in seconds
             : null;
           const isFollowUpVisit = this.visit?.demarcation === visitTypes.FOLLOW_UP;
-
           const isRapidCompletion = this.hasAILLMEnabled && !this.hasFollowUp && !isFollowUpVisit && consultationDuration !== null && consultationDuration < 60; // less than 1 minute
           //Open Share Prescription Confirmation Modal
           const namcoReferral = this.getConfirmedNamcoReferral();
+          const mobilab$ = this.appConfigService?.mobilab_section
+            ? this.mobilabService.confirmAndBook(this.visit, this.tests)
+            : of({ proceed: true, tests: this.tests });
+          mobilab$.subscribe(({ proceed, tests }) => {
+          this.tests = tests;
+          if (!proceed) { return; }
           this.coreService.openSharePrescriptionConfirmModal({ isRapidCompletion, namcoReferral }).subscribe((res: boolean) => {
             if (res) {
               const completeVisit = () => {
@@ -3162,6 +3169,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                 }
               });
             }
+          });
           });
         },
         error: (error) => {

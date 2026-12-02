@@ -443,11 +443,21 @@
     <mat-panel-title data-test-id="matPanelTitleInvestigations">
       <div class="intel-accordion-title" data-test-id="divAccordionTitleInvestigations">
         <img src="assets/svgs/test.svg" alt="" width="44px" data-test-id="imgInvestigationsIcon" />
-        <h6 class="mb-0 ml-2" data-test-id="titleInvestigations">{{'Investigations'|translate}}</h6>
+        <h6 class="mb-0 ml-2" data-test-id="titleInvestigations">{{ (appConfigService?.mobilab_section ? 'Test' : 'Investigations') | translate }}</h6>
       </div>
     </mat-panel-title>
     <mat-icon data-test-id="matIconInvestigationsToggle">{{ panel6.expanded ? "remove" : "add" }}</mat-icon>
   </mat-expansion-panel-header>
+  <!-- Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations -->
+  <app-mobilab-test
+    *ngIf="appConfigService?.mobilab_section; else investigationsBody"
+    [patientUuid]="visit?.patient?.uuid"
+    [encounterUuid]="visitNotePresent?.uuid"
+    [tests]="tests"
+    [readonly]="isMCCUser || !isVisitNoteProvider || !!visitEnded"
+    (testsChange)="tests = $event; testSaved.emit(tests)">
+  </app-mobilab-test>
+  <ng-template #investigationsBody>
   <!-- <ng-container *ngIf="hasAILLMEnabled" class="mt-2">
   <lib-aillmtx-test [patientInfo]="patientInfo" [visit]="visit" (testSelected)="onAITestSelected()"
     [existingTest]="existingTest" [diagnosisName]="diagnosisName"></lib-aillmtx-test>
@@ -503,6 +513,7 @@
       </div>
     </form>
   </ng-container>
+  </ng-template>
 </mat-expansion-panel>
 
 <app-referral-consent *ngIf="referralConsentForm && appConfigService?.namco_referral_section" [referralConsentForm]="referralConsentForm"

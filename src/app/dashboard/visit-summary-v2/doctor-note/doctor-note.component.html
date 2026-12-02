@@ -600,7 +600,26 @@
   </div>
 </section>
 
-<section id="section-dn-test" class="vs2-section-card">
+<!-- Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations -->
+<section id="section-dn-test" class="vs2-section-card" *ngIf="mobilabEnabled">
+  <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('test')">
+    <img class="vs2-section-icon-img" src="assets/svgs/test.svg" alt="" />
+    <span>Test</span>
+    <mat-icon class="vs2-chevron">{{ collapsed['test'] ? 'expand_more' : 'expand_less' }}</mat-icon>
+  </div>
+  <div class="vs2-divider"></div>
+  <div class="vs2-section-body" *ngIf="!collapsed['test']">
+    <app-mobilab-test
+      [patientUuid]="patientUuid"
+      [encounterUuid]="visitNoteUuid"
+      [tests]="tests"
+      [readonly]="visitCompleted || !visitNoteUuid"
+      (testsChange)="tests = $event">
+    </app-mobilab-test>
+  </div>
+</section>
+
+<section id="section-dn-test" class="vs2-section-card" *ngIf="!mobilabEnabled">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('test')">
     <img class="vs2-section-icon-img" src="assets/svgs/test.svg" alt="" />
     <span>Investigations</span>

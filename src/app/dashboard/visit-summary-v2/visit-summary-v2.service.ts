@@ -36,7 +36,7 @@ export interface DraftDiagnosis { name: string; type: string; status: string; co
 export interface DiagnosisOption { name: string; code: string; }
 export interface DraftMedication { drug: string; dose: string; durationNo: string; durationUnit: string; instructRemark: string; frequency: string; uuid: string; }
 export interface DraftAdvice { value: string; uuid: string; }
-export interface DraftTest { value: string; uuid: string; }
+export interface DraftTest { value: string; uuid: string; comment?: string; }
 export interface DraftReferral { speciality: string; facility: string; priority: string; reason: string; uuid: string; }
 export interface DraftFollowUp { wantFollowUp: boolean; date: string; time: string; reason: string; type: string; uuid: string; }
 export interface DraftTextItem { value: string; uuid: string; }
@@ -748,7 +748,7 @@ export class VisitSummaryV2Service {
   private parseTests(res: ObsApiResponseModel, visitUuid: string): DraftTest[] {
     return (res.results || [])
       .filter((obs: ObsModel) => obs.encounter?.visit?.uuid === visitUuid)
-      .map((obs: ObsModel) => ({ value: obs.value, uuid: obs.uuid || '' }));
+      .map((obs: ObsModel) => ({ value: obs.value, uuid: obs.uuid || '', comment: (obs as any).comment || '' }));
   }
 
   private parseReferrals(res: ObsApiResponseModel, visitUuid: string): DraftReferral[] {

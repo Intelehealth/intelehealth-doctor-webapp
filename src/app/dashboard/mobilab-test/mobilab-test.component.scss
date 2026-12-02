@@ -1,0 +1,339 @@
+// Mobilab Test section — global styles (ViewEncapsulation.None) prefixed "mbt-".
+$mbt-navy: #1d1b3a;
+$mbt-purple: #2e1e91;
+$mbt-grey: #7f7b92;
+$mbt-border: #e6e4ee;
+$mbt-field-border: #e9e7f6;
+$mbt-field-bg: #f7f6fd;
+$mbt-icon: #7c7a96;
+$mbt-green: #2fc28a;
+$mbt-red: #e54848;
+$mbt-lavender: #efe8ff;
+
+.mbt {
+  color: $mbt-navy;
+}
+
+.mbt-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.mbt-label {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  color: $mbt-navy;
+  margin-bottom: 10px;
+}
+
+// Dropdown: light field with a search icon on the left and the chevron on the right
+.mbt-select-wrap {
+  position: relative;
+}
+
+// Text column starts after the search icon
+$mbt-text-left: 58px;
+
+.ng-select.mbt-select {
+  .ng-select-container {
+    min-height: 56px !important;
+    height: 56px !important;
+    border: 1px solid $mbt-field-border !important;
+    border-radius: 8px !important;
+    // Search icon drawn into the field itself so nothing can cover it
+    background: $mbt-field-bg url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='%237c7a96' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='7.5'/%3E%3Cpath d='M16 16l5.5 5.5'/%3E%3C/svg%3E") no-repeat 18px center !important;
+    box-shadow: none !important;
+    cursor: pointer;
+  }
+
+  .ng-select-container .ng-value-container {
+    padding-left: $mbt-text-left !important;
+    padding-top: 0 !important;
+    align-items: center;
+  }
+
+  // ng-select positions the search input from the field's edge: line it up with the text
+  .ng-select-container .ng-value-container .ng-input {
+    left: $mbt-text-left !important;
+    right: 0;
+    width: auto !important;
+    padding-left: 0 !important;
+    padding-right: 50px !important;
+    top: 50% !important;
+    transform: translateY(-50%);
+  }
+
+  &.ng-select-multiple .ng-select-container .ng-value-container .ng-input {
+    position: absolute;
+  }
+
+  &.ng-select-multiple .ng-select-container .ng-value-container .ng-placeholder {
+    top: auto !important;
+    padding-left: 0 !important;
+    padding-bottom: 0 !important;
+    position: static;
+  }
+
+  &.ng-select-opened > .ng-select-container,
+  &.ng-select-focused:not(.ng-select-opened) > .ng-select-container {
+    border-color: $mbt-purple !important;
+  }
+
+  &.ng-select-disabled > .ng-select-container {
+    background-color: $mbt-field-bg !important;
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  // While typing, hide the "N selected" label so it doesn't sit under the cursor
+  &.ng-select-filtered .mbt-select-count {
+    display: none;
+  }
+
+  .ng-placeholder,
+  .mbt-select-count {
+    font-size: 17px;
+    color: $mbt-icon !important;
+  }
+
+  .ng-value,
+  .ng-value-label {
+    font-size: 17px;
+    color: $mbt-navy;
+  }
+
+  .ng-input > input {
+    font-size: 17px;
+    color: $mbt-navy;
+  }
+
+  // Thin chevron instead of ng-select's filled triangle
+  .ng-arrow-wrapper {
+    width: 18px;
+    padding-right: 0;
+    margin-right: 26px;
+
+    .ng-arrow {
+      border: none !important;
+      width: 9px !important;
+      height: 9px !important;
+      top: -2px !important;
+      border-right: 1.6px solid $mbt-icon !important;
+      border-bottom: 1.6px solid $mbt-icon !important;
+      transform: rotate(45deg);
+      transition: transform 0.15s ease;
+    }
+  }
+
+  &.ng-select-opened .ng-arrow-wrapper .ng-arrow {
+    top: 2px !important;
+    transform: rotate(-135deg);
+  }
+
+  // Options: plain rows divided by lines, as in the design
+  // Floating white list below the field, separated by a small gap
+  .ng-dropdown-panel,
+  .ng-dropdown-panel.ng-select-bottom,
+  .ng-dropdown-panel.ng-select-top {
+    border: none !important;
+    border-radius: 6px !important;
+    background: #fff;
+    box-shadow: 0 6px 24px rgba(29, 27, 58, 0.08), 0 1px 4px rgba(29, 27, 58, 0.06) !important;
+    overflow: hidden;
+  }
+
+  .ng-dropdown-panel.ng-select-bottom {
+    margin-top: 10px !important;
+  }
+
+  .ng-dropdown-panel.ng-select-top {
+    margin-bottom: 10px !important;
+  }
+
+  .ng-dropdown-panel .ng-dropdown-panel-items {
+    max-height: 372px; // six rows
+
+    .ng-option {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 62px;
+      padding: 0 20px !important;
+      font-size: 18px;
+      font-weight: 400 !important;
+      color: $mbt-navy !important;
+      background: #fff !important;
+      border-bottom: 1px solid #ecebf3;
+      white-space: normal;
+
+      &:last-child {
+        border-bottom-color: #dddbe8;
+      }
+
+      &.ng-option-marked {
+        background: $mbt-field-bg !important;
+      }
+
+      &.ng-option-selected,
+      &.ng-option-selected.ng-option-marked {
+        color: $mbt-navy !important;
+        font-weight: 400 !important;
+      }
+
+      &.ng-option-selected .ng-option-label {
+        font-weight: 400 !important;
+      }
+    }
+  }
+}
+
+// Checkbox in the Test options
+.mbt-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid #e4e1f4;
+  border-radius: 4px;
+  background: #fff;
+
+  &.mbt-check-on {
+    background: #1fcf96;
+    border-color: #1fcf96;
+  }
+
+  mat-icon {
+    color: #fff;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+  }
+}
+
+// Facility / Test table
+.mbt-table {
+  margin-bottom: 16px;
+}
+
+.mbt-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.8fr) 2fr 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+
+  &.mbt-row-head {
+    font-weight: 500;
+    padding: 10px 0;
+    border-bottom: 1px solid $mbt-border;
+    margin-bottom: 4px;
+  }
+}
+
+.mbt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mbt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 14px 5px 10px;
+  border: 1px solid #d9d6e6;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 15px;
+  color: $mbt-navy;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.mbt-row-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mbt-delete {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: $mbt-red;
+  line-height: 0;
+
+  mat-icon {
+    font-size: 24px;
+    width: 24px;
+    height: 24px;
+  }
+}
+
+.mbt-empty {
+  font-size: 14px;
+  color: $mbt-grey;
+  margin-bottom: 8px;
+}
+
+// Cancel / Save
+.mbt-actions {
+  display: flex;
+  gap: 16px;
+}
+
+.mbt-btn {
+  min-width: 112px;
+  padding: 13px 26px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.mbt-btn-cancel {
+  background: #fff;
+  border: 1px solid $mbt-border;
+  color: $mbt-purple;
+}
+
+.mbt-btn-save {
+  background: $mbt-lavender;
+  border: 1px solid $mbt-lavender;
+  color: $mbt-purple;
+}
+
+@media (max-width: 768px) {
+  .mbt-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .mbt-row {
+    grid-template-columns: 1fr 40px;
+
+    .mbt-chips {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    &.mbt-row-head {
+      display: none;
+    }
+  }
+}
