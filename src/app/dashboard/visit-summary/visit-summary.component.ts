@@ -22,7 +22,7 @@ import { MatAccordion } from '@angular/material/expansion';
 import medicines from '../../core/data/medicines';
 import doses from '../../core/data/dose';
 import { BehaviorSubject, forkJoin, interval, Observable, of, Subject, Subscription } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { MatTableDataSource } from '@angular/material/table';
 import { DateAdapter, MAT_DATE_FORMATS, NativeDateAdapter } from '@angular/material/core';
 import { formatDate } from '@angular/common';
@@ -50,6 +50,8 @@ import instructionRemarks from 'src/app/core/data/instructionRemarks';
 import { keepOnlyPairedEvents } from 'src/app/utils/paired-events';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 import { QueueGateResult, QueueService } from 'src/app/services/queue.service';
+import { AbdmService } from 'src/app/abdm/abdm.service';
+import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 
 class PickDateAdapter extends NativeDateAdapter {
   format(date: Date, displayFormat: Object): string {
@@ -518,6 +520,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     private providerService: ProviderService,
     private insight: InsightService,
     private queueService: QueueService,
+    private abdmService: AbdmService,
     private mobilabService: MobilabService) {
     Object.keys(this.appConfigService.patient_registration).forEach(obj => {
       this.patientRegFields.push(...this.appConfigService.patient_registration[obj].filter((e: { is_enabled: any; }) => e.is_enabled).map((e: { name: any; }) => e.name));
@@ -808,10 +811,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             // expand identifiers (isTurnServer flag / build), so the header shows NA.
             this.clinicName = visit.location?.display || '';
 
-            if (this.appConfigService.abha_section) {
-              // check if abha number / abha address exists for this patient
-              this.getAbhaDetails(patient)
-            }
+            // ABDM: resolve abha number / abha address for this patient
+            this.abdmService.resolveAbhaDetails(this.patient, visit.attributes);
             // check if visit note exists for this visit
             // this.visitNotePresent = this.visitSummaryService.checkIfEncounterExists(visit.encounters, visitTypes.VISIT_NOTE);
 
@@ -826,8 +827,12 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             this.visitCompleted = this.visitSummaryService.checkIfEncounterExists(visit.encounters, visitTypes.VISIT_COMPLETE);
             // check if this visit has been referred to a specialist
             this.hasReferral = this.visitSummaryService.checkIfEncounterExists(visit.encounters, visitTypes.REFERRAL);
-            // check if Patient Exit Survey exists for this visit
-            this.visitEnded = this.visitSummaryService.checkIfEncounterExists(visit.encounters, visitTypes.PATIENT_EXIT_SURVEY) || visit.stopDatetime;
+            // check if Patient Exit Survey exists for this visit.
+            // Turn: the exit survey holds the patient's WhatsApp feedback, saved as soon as it
+            // arrives (before the doctor shares), so only stopDatetime means the visit ended.
+            this.visitEnded = environment.isTurnServer
+              ? visit.stopDatetime
+              : this.visitSummaryService.checkIfEncounterExists(visit.encounters, visitTypes.PATIENT_EXIT_SURVEY) || visit.stopDatetime;
             this.getPastVisitHistory();
             this.maybeAutoStartCall();
             if (this.visitNotePresent) {
@@ -1341,7 +1346,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   * @return {void}
   */
   checkVisitStatus(encounters: EncounterModel[]): void {
-    if (this.visitSummaryService.checkIfEncounterExists(encounters, visitTypes.PATIENT_EXIT_SURVEY)) {
+    // Turn: an exit survey is only the patient's feedback, not the visit ending.
+    if (environment.isTurnServer ? !!this.visit?.stopDatetime : this.visitSummaryService.checkIfEncounterExists(encounters, visitTypes.PATIENT_EXIT_SURVEY)) {
       this.visitStatus = visitTypes.ENDED_VISIT;
     } else if (this.visitSummaryService.checkIfEncounterExists(encounters, visitTypes.VISIT_COMPLETE)) {
       this.visitStatus = visitTypes.COMPLETED_VISIT;
@@ -3030,7 +3036,14 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
           mobilab$.subscribe(({ proceed, tests }) => {
           this.tests = tests;
           if (!proceed) { return; }
-          this.coreService.openSharePrescriptionConfirmModal({ isRapidCompletion, namcoReferral }).subscribe((res: boolean) => {
+          // ABDM: let the doctor pick HI types first. Popup opens only if abha_section is on and the patient has
+          // ABHA number + ABHA address; otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
+          let abdmHiTypes: string[] = [];
+          this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(
+            filter((hiTypes) => hiTypes !== null), // doctor closed the ABDM popup -> abort share
+            tap((hiTypes) => abdmHiTypes = hiTypes),
+            switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ isRapidCompletion, namcoReferral }))
+          ).subscribe((res: boolean) => {
             if (res) {
               const completeVisit = () => {
                 if (this.isVisitNoteProvider) {
@@ -3060,19 +3073,19 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                           const followUpDate = `${this.followUpForm.value.followUpDate}`; // Removed ,Time:${this.followUpForm.value.followUpTime}
                           // Prescription just shared -> notify the patient on WhatsApp.
                           // Fetch the visit fresh (now that the encounter above is confirmed
-                          // created) and send it along,
+                          // created) and send it along. Turn saves the patient's held feedback
+                          // before answering; the visit is ended only after that (autoEndVisit).
                           if (environment.isTurnServer) {
                             this.visitService.getVisitForPrescription(this.visit.uuid).subscribe({
-                            next: (freshVisit) => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, freshVisit),
-                            error: () => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid),
+                            next: (freshVisit) => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, freshVisit, false, () => this.autoEndVisit()),
+                            error: () => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, undefined, false, () => this.autoEndVisit()),
                           });
                           }
                           this.notifyHwForAvailablePrescription("","",followUpDate);
                           this.appointmentService.completeAppointment({ visitUuid: this.visit.uuid }).subscribe();
 
-                          // if (this.appConfigService.abha_section) {
-                          //   this.updateAbhaDetails(post.uuid);
-                          // }
+                          // ABDM: link this visit's care context with the selected HI types
+                          this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patient, encounterUuid: post.uuid, hiTypes: abdmHiTypes });
 
                           this.linkSvc.shortUrl(`/i/${this.visit.uuid}`).subscribe({
                             next: (linkSvcRes: ApiResponseModel) => {
@@ -3106,11 +3119,12 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                           });
                         });
                       } else {
-                        // Update Prescription: re-notify the patient on WhatsApp, same as Share Prescription.
+                        // Update Prescription: re-notify the patient on WhatsApp, same as Share
+                        // Prescription; then end a visit completed before auto-end existed.
                         if (environment.isTurnServer) {
                           this.visitService.getVisitForPrescription(this.visit.uuid).subscribe({
-                            next: (freshVisit) => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, freshVisit, true),
-                            error: () => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, undefined, true),
+                            next: (freshVisit) => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, freshVisit, true, () => this.autoEndVisit()),
+                            error: () => this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, undefined, true, () => this.autoEndVisit()),
                           });
                         }
                         this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
@@ -3293,14 +3307,15 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             this.visitCompleted = true;
             const followUpDate = `${this.followUpForm.value.followUpDate}`;
             if (environment.isTurnServer) {
-              this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid);
+              // Turn saves held feedback first, then the visit is ended.
+              this.mindmapService.notifyPrescriptionOnTurn(this.visit.uuid, undefined, false, () => this.autoEndVisit());
             }
             this.notifyHwForAvailablePrescription("", "", followUpDate);
             this.appointmentService.completeAppointment({ visitUuid: this.visit.uuid }).subscribe();
 
-            // if (this.appConfigService.abha_section) {
-            //   this.updateAbhaDetails(post.uuid);
-            // }
+            // ABDM linking is done only by the primary doctor in sharePrescription(). To enable it for
+            // specialists too, add abdmService.selectHiTypes(...) before the confirm modal and call:
+            // this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patient, encounterUuid: post.uuid, hiTypes });
 
             this.linkSvc.shortUrl(`/i/${this.visit.uuid}`).subscribe({
               next: (linkSvcRes: ApiResponseModel) => {
@@ -3469,6 +3484,30 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   /**
+  * Turn deployments only (environment.isTurnServer): ends the visit from the doctor side
+  * once the prescription is shared (Sign & Submit). Called from notifyPrescriptionOnTurn's
+  * onDone, i.e. after Turn has answered -- Turn saves the patient's held feedback (Patient
+  * Exit Survey encounter) before answering, and OpenMRS rejects encounters dated after
+  * the visit's stop time, so the feedback must be written first. Sets stopDatetime (same call as the
+  * HW webapp's "End visit"), which moves the visit from In-progress to Completed visits.
+  * A failure is logged and does not affect the share.
+  * @returns {void}
+  */
+  private autoEndVisit(): void {
+    // Turn deployments only: there is no health worker to end the visit.
+    if (!environment.isTurnServer || this.visitEnded || !this.visit?.uuid) return;
+    const visitUuid = this.visit.uuid;
+    this.visitService.endVisit(visitUuid).subscribe({
+      next: (res: any) => {
+        // Same shape as on load (`... || visit.stopDatetime`): the stop time string.
+        this.visitEnded = res?.stopDatetime || new Date().toISOString();
+        console.log(`[visit-summary] visit ${visitUuid} ended after prescription was shared`);
+      },
+      error: (err) => console.error(`[visit-summary] could not end visit ${visitUuid} after prescription share`, err),
+    });
+  }
+
+  /**
   * Send notification to health worker for available prescription
   * @returns {void}
   */
@@ -3502,42 +3541,24 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   /**
-   * Get Abha numner / Abha address from patient
+   * ABDM: visit data previewed in the HI-type selection popup
+   * @returns {AbdmCareContextData}
    */
-  getAbhaDetails(_patient: PatientModel): void {
-    this.patient.person.abhaNumber = _patient.identifiers.find((v) => v.identifierType?.display?.toLowerCase() === 'abha number')?.identifier
-    this.patient.person.abhaAddress = _patient.identifiers.find((v) => v.identifierType?.display?.toLowerCase() === 'abha address')?.identifier
-  }
-
-  updateAbhaDetails(encounterUUID: string): void {
-    let mobileNumber = this.getPersonAttributeValue('Telephone Number');
-    mobileNumber = mobileNumber != 'NA' ? mobileNumber : undefined
-    const abhaNumber = this.patient?.person?.abhaNumber?.replace(/-/g, '');
-    const abhaAddress = this.patient?.person?.abhaAddress ?? (abhaNumber ? `${abhaNumber}@sbx` : undefined);
-    if (abhaNumber || abhaAddress || mobileNumber) {
-      // Added call to generate linking token and add isABDMLink attribute 
-      this.visitService.postAttribute(this.visit.uuid,
-        {
-          attributeType: '8ac6b1c7-c781-494a-b4ef-fb7d7632874f', /** Visit Attribute Type for isABDMLinked */
-          value: false,
-        }).subscribe(() => {
-          const abhaNumber = this.patient?.person?.abhaNumber?.replace(/-/g, '');
-          const openMRSID = this.getPatientIdentifier("OpenMRS ID")
-          this.visitService.postVisitToABDM({
-            openMRSID: openMRSID,
-            mobileNumber: mobileNumber,
-            visitUUID: this.visit.uuid,
-            name: this.patient?.person?.display,
-            gender: this.patient?.person?.gender,
-            abhaNumber: abhaNumber,
-            abhaAddress: abhaAddress,
-            yearOfBirth: this?.patient?.person?.birthdate ? Number(this?.patient?.person?.birthdate?.substring(0, 4)) : null,
-            startDateTime: this.visit.startDatetime,
-            encounterUUID: encounterUUID,
-            personDisplay: this.patient?.person?.display
-          }).subscribe();
-        });
-    }
+  getAbdmCareContextData(): AbdmCareContextData {
+    return {
+      visit: this.visit,
+      patient: this.patient,
+      provider: this.provider,
+      vitals: this.vitalObs,
+      cheifComplaints: this.cheifComplaints,
+      diagnosis: this.existingDiagnosis,
+      medicines: [...(this.medicines ?? []), ...(this.standardMedicines ?? [])],
+      tests: this.tests,
+      advices: this.advices,
+      followUp: this.followUpForm?.value,
+      physicalExaminations: this.physicalExaminationData,
+      patientHistoryData: this.patientHistoryData
+    };
   }
 
   checkPatientRegField(fieldName: string): boolean {

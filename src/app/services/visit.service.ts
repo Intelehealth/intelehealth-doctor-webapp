@@ -11,7 +11,6 @@ export class VisitService {
 
   private baseURL = environment.baseURL;
   private baseURLMindmap = environment.mindmapURL;
-  private baseURLAbha = environment.abhaURL;
   public isVisitSummaryShow: boolean = false;
   public isHelpButtonShow: boolean = false;
   public triggerAction: Subject<any> = new Subject();
@@ -141,6 +140,16 @@ export class VisitService {
     const url = `${this.baseURL}/visit/${visitId}/attribute`;
     return this.http.post(url, json);
   }
+
+  /**
+  * End (close) a visit by setting its stopDatetime -- same call the HW webapp's
+  * "End visit" makes. Ended visits are listed under Completed visits (getEndedVisits).
+  * @param {string} visitId - Visit uuid
+  * @return {Observable<any>}
+  */
+  endVisit(visitId: string): Observable<any> {
+    return this.http.post(`${this.baseURL}/visit/${visitId}`, { stopDatetime: new Date().toISOString() });
+  }
   getDemarcation(enc) {
     let isFollowUp = false;
     const adlIntl = enc?.find?.(e => [e?.type?.name, e?.encounterType?.display].includes(visitTypes.ADULTINITIAL));
@@ -182,9 +191,17 @@ export class VisitService {
   * @param {string} v - response format
   * @return {Observable<any>}
   */
-  patientInfo(id, v = 'custom:(uuid,attributes,identifiers,person:(uuid,display,gender,preferredName:(givenName,familyName,middleName),birthdate,age,preferredAddress:(cityVillage,address1,address2,address3,address6,country,stateProvince,countyDistrict,postalCode),attributes:(value,attributeType:(display))))'): Observable<any> {
+  patientInfo(id, v?: string): Observable<any> {
+    // On Turn deployments, expand `identifiers` to include identifierType.display
+    // so getPatientIdentifier('OpenMRS ID') can resolve the ID (otherwise the
+    // Visit Summary header / prescription show "NA"). Non-Turn servers keep the
+    // original flat `identifiers` representation, gated by environment.isTurnServer.
+    const identifiersRep = environment.isTurnServer
+      ? 'identifiers:(identifier,identifierType:(name,uuid,display))'
+      : 'identifiers';
+    const defaultV = `custom:(uuid,attributes,${identifiersRep},person:(uuid,display,gender,preferredName:(givenName,familyName,middleName),birthdate,age,preferredAddress:(cityVillage,address1,address2,address3,address6,country,stateProvince,countyDistrict,postalCode),attributes:(value,attributeType:(display))))`;
     // tslint:disable-next-line: max-line-length
-    const url = `${this.baseURL}/patient/${id}?v=${v}`;
+    const url = `${this.baseURL}/patient/${id}?v=${v || defaultV}`;
     return this.http.get(url);
   }
 
@@ -329,16 +346,6 @@ export class VisitService {
    addInstructionRemarks(json: Object) : Observable<any>{
     return this.http.post(`${this.baseURLMindmap}/instructionRemarks`, json);
    }
-
-  /**
-   * Post visit data to abdm
-   * @param {any} json - Attribute payload
-   * @return {Observable<any>}
-   */
-  postVisitToABDM(json: any): Observable<any> {
-    const url = `${this.baseURLAbha}/abha/post-care-context`
-    return this.http.post(url, json);
-  }
 
   formatMedicineDisplay(medicine: string, uuid?: string): object {
     const splitMed = medicine?.split?.(':');

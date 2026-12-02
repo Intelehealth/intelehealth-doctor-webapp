@@ -1,0 +1,73 @@
+<ng-container *ngIf="abdmService.isEnabled">
+
+  <!-- v1: expansion panel inside the doctor-note <mat-accordion> -->
+  <mat-expansion-panel *ngIf="layout === 'panel'" [expanded]="true" #docPanel hideToggle class="bg-gray"
+    data-test-id="expDoctorDocuments">
+    <mat-expansion-panel-header data-test-id="expHeaderDoctorDocuments">
+      <mat-panel-title>
+        <div class="intel-accordion-title">
+          <img src="assets/svgs/additional-documents.svg" alt="" width="44px" />
+          <h6 class="mb-0 ml-2">{{ "Doctor's Additional Document" | translate }}</h6>
+        </div>
+      </mat-panel-title>
+      <mat-icon>{{ docPanel.expanded ? 'remove' : 'add' }}</mat-icon>
+    </mat-expansion-panel-header>
+    <div class="row mb-3">
+      <div class="col-sm-12">
+        <ng-container *ngTemplateOutlet="body"></ng-container>
+      </div>
+    </div>
+  </mat-expansion-panel>
+
+  <!-- v2: vs2 section card -->
+  <section *ngIf="layout === 'section'" id="section-dn-doctor-documents" class="vs2-section-card">
+    <div class="vs2-section-title vs2-section-toggle" (click)="collapsed = !collapsed">
+      <img class="vs2-section-icon-img" src="assets/svgs/additional-documents.svg" alt="" />
+      <span>{{ "Doctor's Additional Document" | translate }}</span>
+      <mat-icon class="vs2-chevron">{{ collapsed ? 'expand_more' : 'expand_less' }}</mat-icon>
+    </div>
+    <div class="vs2-divider"></div>
+    <div class="vs2-section-body" *ngIf="!collapsed">
+      <ng-container *ngTemplateOutlet="body"></ng-container>
+    </div>
+  </section>
+
+</ng-container>
+
+<!-- Shared body: document list + uploader -->
+<ng-template #body>
+  <div class="abdm-doc-list" *ngIf="documents.length">
+    <div class="abdm-doc-item" *ngFor="let d of documents">
+      <div class="abdm-doc-content">
+        <img src="assets/svgs/pdf-doc.svg" alt="PDF" width="32px" />
+        <a class="abdm-doc-link" [href]="d.src" [download]="d.fileName" target="_blank" rel="noopener"
+          data-test-id="linkDownloadDoctorDoc">{{ d.fileName }}</a>
+      </div>
+      <button type="button" class="abdm-doc-delete" *ngIf="canEdit" (click)="delete(d)"
+        [attr.aria-label]="'Delete' | translate" data-test-id="btnDeleteDoctorDoc">
+        <img src="assets/svgs/x.svg" alt="" />
+      </button>
+    </div>
+  </div>
+
+  <div class="abdm-doc-upload" *ngIf="canEdit">
+    <label class="abdm-doc-dropzone" [class.uploading]="isUploading">
+      <mat-icon>{{ isUploading ? 'hourglass_top' : 'cloud_upload' }}</mat-icon>
+      <span *ngIf="!selectedFile">{{ (isUploading ? 'Uploading...' : 'Choose PDF file (max 5MB)') | translate }}</span>
+      <span *ngIf="selectedFile" class="abdm-doc-selected">{{ selectedFile.name }}</span>
+      <input type="file" class="abdm-doc-input" [accept]="accept" (change)="onFileSelected($event)"
+        [disabled]="isUploading" data-test-id="inputDoctorDocFile" />
+    </label>
+    <div class="abdm-doc-actions" *ngIf="selectedFile">
+      <button type="button" class="abdm-btn abdm-btn-secondary" (click)="clearSelection()" [disabled]="isUploading">
+        {{ 'Clear' | translate }}
+      </button>
+      <button type="button" class="abdm-btn abdm-btn-primary" (click)="upload()" [disabled]="isUploading"
+        data-test-id="btnUploadDoctorDoc">
+        {{ 'Upload' | translate }}
+      </button>
+    </div>
+  </div>
+
+  <div class="abdm-doc-empty" *ngIf="!documents.length && !canEdit">{{ 'No docs available!' | translate }}</div>
+</ng-template>

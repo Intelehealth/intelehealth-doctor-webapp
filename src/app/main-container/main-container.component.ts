@@ -203,7 +203,7 @@ export class MainContainerComponent implements OnInit, AfterContentChecked, OnDe
             this.getSpecialization()
           ).subscribe(_response => {
           });
-        }).catch(() => { });
+        }).catch((_) => console.log);
       } else {
         const fp = await FingerprintJS.load();
         const result = await fp.get();

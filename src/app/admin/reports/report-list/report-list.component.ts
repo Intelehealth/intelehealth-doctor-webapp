@@ -3,6 +3,7 @@ import { MatTableDataSource } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { CoreService } from 'src/app/services/core/core.service';
 import { isFeaturePresent } from 'src/app/utils/utility-functions';
+import { environment } from 'src/environments/environment';
 
 @Component({
   selector: 'app-report-list',
@@ -11,11 +12,13 @@ import { isFeaturePresent } from 'src/app/utils/utility-functions';
 })
 export class ReportListComponent {
   dataSource = new MatTableDataSource<any>();
-  reports = [
+  // hideOnTurnServer: report is not shown when environment.isTurnServer is true.
+  private readonly allReports = [
     {
       id: 1,
       name: 'List of Patients between two dates',
-      buttonName: "Create Report"
+      buttonName: "Create Report",
+      hideOnTurnServer: true
     },
     {
       id: 2,
@@ -23,6 +26,8 @@ export class ReportListComponent {
       buttonName: "Create Report"
     }
   ];
+
+  reports = this.allReports.filter(r => !(environment.isTurnServer && r.hideOnTurnServer));
 
   displayedColumns: string[] = ['name', 'buttonName'];
   constructor(private modalService: CoreService, private router: Router) { }

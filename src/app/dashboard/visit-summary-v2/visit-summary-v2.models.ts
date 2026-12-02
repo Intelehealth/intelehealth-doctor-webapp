@@ -153,7 +153,7 @@ export interface AiTreatmentResult {
   advices: string[];
   tests: string[];
   referrals: { speciality: string; facility: string; priority: string; reason: string }[];
-  followUp: AiFollowUp | null;
+  followUps: AiFollowUp[];
 }
 
 export interface SelectedDiagnosis {
@@ -196,4 +196,11 @@ export interface AiDiagnosisResult {
   /** Raw AI diagnoses, in AI rank order — sent to /ddx/manual like the old Visit Summary. */
   raw: any[];
   questions: AyuSuggestedQuestion[];
+}
+
+export interface KaleyraCallContext {
+  visitUuid: string;
+  patientUuid: string;
+  doctorUuid: string;
+  chwUuid: string;
 }

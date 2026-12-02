@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { EMPTY, forkJoin, Observable, of } from 'rxjs';
+import { EMPTY, forkJoin, Observable, of, Subject } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { tap } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
@@ -22,8 +22,8 @@ import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { AiddxService, AiTxService } from 'aiddx-library';
 import {
-  AiDiagnosisResult, AiDiagnosisSuggestion, AiMedicationSuggestion, AiTreatmentResult, AyuSuggestedQuestion,
-  ComplaintDetail, DetailRow, DocItem, Patient, PastVisit, PrescriptionData, SuggestionLikelihood,
+  AiDiagnosisResult, AiDiagnosisSuggestion, AiFollowUp, AiMedicationSuggestion, AiTreatmentResult, AyuSuggestedQuestion,
+  ComplaintDetail, DetailRow, DocItem, KaleyraCallContext, Patient, PastVisit, PrescriptionData, SuggestionLikelihood,
   SymptomGroup, TimelineGroup, VitalCell
 } from './visit-summary-v2.models';
 import {
@@ -97,6 +97,7 @@ export interface CurrentVisitData {
 
 /** Marker the old non-AI Visit Summary puts in front of an additional instruction's value. */
 const ADDITIONAL_INSTRUCTION_PREFIX = '[ADDITIONAL_INSTRUCTION]';
+export const AYU_NOTE_PREFIX = '[AYU_NOTES]';
 const VISIT_NOTE_ENCOUNTER_TYPE = 'd7151f82-c1f3-4152-a605-2f9ea7414a79';
 const SPECIALIST_VISIT_NOTE_ENCOUNTER_TYPE = '086f323a-b90b-49aa-a3ca-fb9ed8ab7426';
 const REFERRAL_ENCOUNTER_TYPE = '95f4ae7f-6caa-4c66-950f-7f3d6072ce56';
@@ -122,6 +123,8 @@ export class VisitSummaryV2Service {
   ) {}
 
   /** MCC users don't get the Kaleyra call button, as in the old Visit Summary. */
+  readonly kaleyraCallStarted$ = new Subject<KaleyraCallContext>();
+
   isMCCUser(): boolean {
     return !!this.rolesService.getRole('ORGANIZATIONAL:MCC');
   }
@@ -182,6 +185,12 @@ export class VisitSummaryV2Service {
           location
         });
         this.toastr.success('Kaleyra call initiated successfully. You will be connected to the health worker.');
+        this.kaleyraCallStarted$.next({
+          visitUuid: visit.uuid,
+          patientUuid: visit.patient?.uuid || '',
+          doctorUuid: provider?.uuid || '',
+          chwUuid: nurseUuid
+        });
       },
       error: (error) => {
         this.analytics.logEvent('kaleyra_call_failed', 'engagement', 'kaleyra_call_button', 1, {
@@ -221,14 +230,16 @@ export class VisitSummaryV2Service {
     return this.diagnosisService.getObs(patientUuid, conceptIds.conceptNote).pipe(
       catchError(() => of({ results: [] } as ObsApiResponseModel)),
       map((res: ObsApiResponseModel) => {
-        const obs = (res.results || []).filter((o: ObsModel) => o.encounter?.visit?.uuid === visitUuid).pop();
-        return { value: obs?.value || '', uuid: obs?.uuid || '' };
+        const obs = (res.results || [])
+          .filter((o: ObsModel) => o.encounter?.visit?.uuid === visitUuid && typeof o.value === 'string' && o.value.startsWith(AYU_NOTE_PREFIX))
+          .pop();
+        return { value: obs ? obs.value.slice(AYU_NOTE_PREFIX.length) : '', uuid: obs?.uuid || '' };
       })
     );
   }
 
   saveInteractionNote(patientUuid: string, encounterUuid: string, value: string, existingUuid?: string): Observable<ObsModel> {
-    return this.writeObs(conceptIds.conceptNote, patientUuid, encounterUuid, value, existingUuid);
+    return this.writeObs(conceptIds.conceptNote, patientUuid, encounterUuid, `${AYU_NOTE_PREFIX}${value}`, existingUuid);
   }
 
   /**
@@ -251,9 +262,9 @@ export class VisitSummaryV2Service {
       : this.visitService.postAttribute(visitUuid, payload);
   }
 
-  loadAiDiagnosis(patientInfo: PatientModel, visit: VisitModel, notes = '', prescriptionShared = false, recompute = false): Observable<AiDiagnosisResult> {
+  loadAiDiagnosis(patientInfo: PatientModel, visit: VisitModel, notes = '', prescriptionShared = false, recompute = false, force = false): Observable<AiDiagnosisResult> {
     const casehistory = this.aiddxService.getDDxPayload(patientInfo, visit, notes);
-    return this.aiddxService.getAIDiagnosis(casehistory, visit?.uuid, prescriptionShared, recompute).pipe(
+    return this.aiddxService.getAIDiagnosis(casehistory, visit?.uuid, prescriptionShared, recompute && (force || !!notes.trim())).pipe(
       map((res: any) => this.buildAiDiagnosisResult(res))
     );
   }
@@ -339,21 +350,60 @@ export class VisitSummaryV2Service {
           remarks: m?.instructions || ''
         };
       }).filter((m: AiMedicationSuggestion) => !!m.name),
-      advices: (data.medical_advice || []).map((a: any) => a?.v || a).filter(Boolean),
-      tests: (data.tests_to_be_done || []).map((t: any) => t?.test_name || t).filter(Boolean),
-      referrals: (data.referral || []).map((r: any) => ({
-        speciality: r?.referral_to || '',
-        facility: r?.referral_facility || '',
-        priority: '',
-        reason: r?.remark || ''
-      })).filter((r: any) => !!r.speciality),
-      followUp: (data.follow_up || []).filter((f: any) => f?.follow_up_duration).map((f: any) => ({
-        required: f?.follow_up_required,
-        duration: f?.follow_up_duration || '',
-        reason: f?.reason_for_follow_up || ''
-      }))[0] || null
+      advices: this.toSuggestionList(data.medical_advice).map((a: any) => a?.v || a).filter((a: any) => typeof a === 'string' && !!a),
+      tests: this.toSuggestionList(data.tests_to_be_done).map((t: any) => t?.test_name || t).filter((t: any) => typeof t === 'string' && !!t),
+      referrals: this.toReferralList(data.referral),
+      followUps: this.toFollowUps(data.follow_up)
     };
   }
+
+  private toSuggestionList(value: any): any[] {
+    if (Array.isArray(value)) { return value; }
+    if (typeof value !== 'string' || !value.trim()) { return []; }
+    return this.splitSentences(value);
+  }
+
+  private splitSentences(text: string): string[] {
+    const sentences: string[] = [];
+    let current = '';
+    for (let i = 0; i < text.length; i++) {
+      current += text[i];
+      if ('.!?'.includes(text[i]) && (i + 1 === text.length || /\s/.test(text[i + 1]))) {
+        if (current.trim()) { sentences.push(current.trim()); }
+        current = '';
+      }
+    }
+    if (current.trim()) { sentences.push(current.trim()); }
+    return sentences;
+  }
+
+  private toReferralList(value: any): { speciality: string; facility: string; priority: string; reason: string }[] {
+    if (typeof value === 'string') {
+      return value.trim() ? [{ speciality: '', facility: '', priority: '', reason: value.trim() }] : [];
+    }
+    return (Array.isArray(value) ? value : []).map((r: any) => ({
+      speciality: r?.referral_to || '',
+      facility: r?.referral_facility || '',
+      priority: '',
+      reason: r?.remark || ''
+    })).filter((r: any) => !!r.speciality || !!r.reason);
+  }
+
+  private toFollowUps(value: any): AiFollowUp[] {
+    if (typeof value === 'string') {
+      return this.toSuggestionList(value).map((reason: string) => ({
+        required: true,
+        duration: reason.match(/\d+\s*(day|week|month)s?/i)?.[0] || '',
+        reason
+      }));
+    }
+    return (Array.isArray(value) ? value : []).filter((f: any) => f?.follow_up_duration).map((f: any) => ({
+      required: f?.follow_up_required,
+      duration: f?.follow_up_duration || '',
+      reason: f?.reason_for_follow_up || ''
+    })).slice(0, 1);
+  }
+
 
   private mapConfidence(value: any): SuggestionLikelihood {
     if (typeof value === 'string') { return this.mapLikelihood(value); }
@@ -471,7 +521,7 @@ export class VisitSummaryV2Service {
     const diagnosis = this.obsByConcept(encounters, conceptIds.conceptDiagnosis)
       .map(o => this.diagnosisFromValue(o.value)).filter(d => d.name);
     const meds = this.obsByConcept(encounters, conceptIds.conceptMed).filter(o => !!o.value && !this.isMedicationInstruction(o.value)).map(o => this.medFromValue(o.value));
-    const notes = this.obsByConcept(encounters, conceptIds.conceptNote).map(o => o.value).filter(v => !!v && !!String(v).trim());
+    const notes = this.obsByConcept(encounters, conceptIds.conceptNote).map(o => o.value).filter(v => !!v && !!String(v).trim() && !String(v).startsWith(AYU_NOTE_PREFIX));
     const advice = this.obsByConcept(encounters, conceptIds.conceptAdvice).filter(o => !o.value.includes('</a>') && !o.value.startsWith(ADDITIONAL_INSTRUCTION_PREFIX)).map(o => o.value);
     const tests = this.obsByConcept(encounters, conceptIds.conceptTest).map(o => o.value);
     const instructions = this.obsByConcept(encounters, conceptIds.conceptFollowUpInstruction).map(o => o.value);
@@ -659,7 +709,7 @@ export class VisitSummaryV2Service {
         tests: this.parseTests(res.test, visitUuid),
         referrals: this.parseReferrals(res.referral, visitUuid),
         followUp: this.parseFollowUp(res.followUp, visitUuid),
-        notes: this.parseTextItems(res.note, visitUuid),
+        notes: this.parseTextItems(res.note, visitUuid).filter(n => !String(n.value).startsWith(AYU_NOTE_PREFIX)),
         familyHistoryNotes: this.parseTextItems(res.familyHistoryNote, visitUuid),
         pastMedicalHistoryNotes: this.parseTextItems(res.pastMedicalHistoryNote, visitUuid)
       };
@@ -1021,16 +1071,18 @@ export class VisitSummaryV2Service {
   * again once the delete returns, so another change to the list in the meantime can't make it
   * remove the wrong row.
   */
-  removeDraftItem<T extends { uuid?: string }>(list: T[], index: number, uuid?: string): void {
+  removeDraftItem<T extends { uuid?: string }>(list: T[], index: number, uuid?: string, onRemoved?: () => void): void {
     const item = list[index];
     if (!item) { return; }
     if (!uuid) {
       list.splice(index, 1);
+      onRemoved?.();
       return;
     }
     this.deleteObs(uuid).subscribe(() => {
       const at = list.indexOf(item);
       if (at > -1) { list.splice(at, 1); }
+      onRemoved?.();
     });
   }
 
@@ -1151,6 +1203,14 @@ export class VisitSummaryV2Service {
         { concept: '7a9cb7bc-9ab9-4ff0-ae82-7a1bd2cca93e', value: JSON.stringify(this.buildDoctorDetails(provider)) }
       ]
     }).pipe(tap(() => {
+      // Turn deployments only (no health worker to end the visit): prescription is shared ->
+      // end the visit (sets stopDatetime) so it moves from In-progress to Completed visits.
+      // A failure is logged and does not affect the share.
+      if (environment.isTurnServer) {
+        this.visitService.endVisit(visitUuid).subscribe({
+          error: (err) => console.error(`[visit-summary-v2] could not end visit ${visitUuid} after prescription share`, err),
+        });
+      }
       this.appointmentService.completeAppointment({ visitUuid }).subscribe({ error: () => {} });
       this.linkService.shortUrl(`/i/${visitUuid}`).subscribe({
         next: (res: ApiResponseModel) => {
@@ -1242,7 +1302,11 @@ export class VisitSummaryV2Service {
       patient: this.buildPatient(patient, vitals, patientHistory),
       patientModel: patient,
       clinicName,
-      visitEnded: !!this.helper.checkIfEncounterExists(encounters, visitTypes.PATIENT_EXIT_SURVEY) || !!visit.stopDatetime,
+      // Turn: the exit survey holds the patient's WhatsApp feedback (saved before the doctor
+      // shares), so only stopDatetime means the visit ended.
+      visitEnded: environment.isTurnServer
+        ? !!visit.stopDatetime
+        : !!this.helper.checkIfEncounterExists(encounters, visitTypes.PATIENT_EXIT_SURVEY) || !!visit.stopDatetime,
       visitReferred: !!this.helper.checkIfEncounterExists(encounters, visitTypes.REFERRAL),
       visitCompleted: !!this.helper.checkIfEncounterExists(encounters, visitTypes.VISIT_COMPLETE),
       visitNoteProviderUuids: (visitNote?.encounterProviders || []).map((ep: any) => ep?.provider?.uuid).filter(Boolean),
@@ -1381,7 +1445,8 @@ export class VisitSummaryV2Service {
   }
 
   private getVisitStatus(encounters: EncounterModel[]): string {
-    if (this.helper.checkIfEncounterExists(encounters, visitTypes.PATIENT_EXIT_SURVEY)) { return visitTypes.ENDED_VISIT; }
+    // Turn: an exit survey is only the patient's feedback, not the visit ending.
+    if (!environment.isTurnServer && this.helper.checkIfEncounterExists(encounters, visitTypes.PATIENT_EXIT_SURVEY)) { return visitTypes.ENDED_VISIT; }
     if (this.helper.checkIfEncounterExists(encounters, visitTypes.VISIT_COMPLETE)) { return visitTypes.COMPLETED_VISIT; }
     if (this.helper.checkIfEncounterExists(encounters, visitTypes.VISIT_NOTE)) { return visitTypes.IN_PROGRESS_VISIT; }
     if (this.helper.checkIfEncounterExists(encounters, visitTypes.FLAGGED)) { return visitTypes.PRIORITY_VISIT; }

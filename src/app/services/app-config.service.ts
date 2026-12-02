@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from "../../environments/environment";
 import { Observable } from 'rxjs';
+import { VoiceTranscriptFlags } from '../utils/voice-transcript';
 import { LanguageModel, PatientRegistrationFieldsConfigModel, VitalModel, SpecializationModel, WebRTCConfigModel, PatientVisitSummaryConfigModel, PatientVisitSection, DropdownValuesModel } from '../model/model';
 
 @Injectable({
@@ -37,6 +38,8 @@ export class AppConfigService {
   public ai_llm_recording_section:  boolean;
   public ai_llm_recording: { ai_video?: boolean; ai_audio?: boolean };
   public namco_referral_section: boolean;
+  public ai_llm_voice_transcript_section: boolean;
+  public ai_llm_voice_transcript: VoiceTranscriptFlags;
   public visit_summary_v2_section: boolean;
   public ncd_section: boolean;
   public mobilab_section: boolean;

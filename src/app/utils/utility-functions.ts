@@ -4,6 +4,15 @@ import { EncounterModel, PatientIdentifierModel, PatientModel, ProviderAttribute
 import { DecimalPipe } from "@angular/common";
 import { environment } from "src/environments/environment";
 
+export function isDebugEnabled(): boolean {
+  try {
+    const value = String(localStorage.getItem('debug') ?? '').trim().toLowerCase();
+    return value === '1' || value === 'true' || value === 'yes' || value === 'on';
+  } catch (_e) {
+    return false;
+  }
+}
+
 export function getCacheData(parse: boolean, key: string) {
   if (parse) {
     try {
@@ -124,24 +133,14 @@ export function isNamcoDoctor(provider: { person?: { display?: string }, attribu
 }
 
 /**
-* Resolve which encounter(s) on this visit the Visit Summary's obs reads (Diagnosis, Medication,
-* Advice, Investigations, Referral, Follow-up, Notes, etc.) should be scoped to, so a field never
-* mixes values from two different encounters on the same visit.
-*
-* A normal doctor reads only from their own "Visit Note" encounter. A NAMCO doctor reads from
-* BOTH the "Referral" encounter (the obs snapshot copied there at referral time — see
-* createReferralEncounterForNamco() in visit-summary.component.ts) AND their own "Specialist
-* Visit Note" encounter (where their own new entries get saved — see startVisitNote()), since
-* without the Referral encounter they'd lose the inherited data, and without the Specialist
-* Visit Note encounter they'd lose anything they've since added themselves.
-*
-* Matching by encounter display name (not the ambiguous shared "Visit Note" substring both
-* encounter types contain) is deliberate — a visit can have both a "Visit Note" and a
-* "Specialist Visit Note" encounter, and getVisitEncounterExists()-style substring matching
-* would pick whichever happens to come first in the array.
-* @param {{ encounters?: EncounterModel[] }} visit - The current visit
-* @return {string[]} - Encounter uuids obs reads should be scoped to
-*/
+ * Returns encounter UUIDs to scope Visit Summary obs reads to.
+ * Normal doctors use their "Visit Note" encounter.
+ * NAMCO doctors use both "Referral" and "Specialist Visit Note"
+ * encounters to retain inherited and newly added data.
+ * Match exact encounter display names to avoid substring conflicts.
+ * @param {{ encounters?: EncounterModel[] }} visit
+ * @return {string[]}
+ */
 export function getSourceEncounterUuids(visit: { encounters?: EncounterModel[] } = {}): string[] {
   const encounters = visit?.encounters || [];
   const findEncounter = (label: string, exclude?: string) =>

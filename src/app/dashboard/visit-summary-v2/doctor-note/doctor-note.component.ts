@@ -1,15 +1,17 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, finalize, switchMap, tap } from 'rxjs/operators';
-import { doctorDetails } from 'src/config/constant';
+import { debounceTime, distinctUntilChanged, filter, finalize, switchMap, tap } from 'rxjs/operators';
+import { doctorDetails, visitTypes } from 'src/config/constant';
+import { AbdmService } from 'src/app/abdm/abdm.service';
+import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 import { environment } from 'src/environments/environment';
 import { getCacheData, isFeaturePresent, isNamcoDoctor } from 'src/app/utils/utility-functions';
 import { FOLLOW_UP_TYPE_TELEMEDICINE, FOLLOW_UP_TYPES } from '../specialist-doctor-note/specialist-doctor-note.constants';
 import { PatientModel, VisitModel } from 'src/app/model/model';
 import { CoreService } from 'src/app/services/core/core.service';
-import { AppConfigService } from 'src/app/services/app-config.service';
 import { QueueService } from 'src/app/services/queue.service';
+import { AppConfigService } from 'src/app/services/app-config.service';
 import { ReportAiIssueDialogData } from 'src/app/modal-components/report-ai-issue/report-ai-issue.component';
 import {
   DiagnosisOption, DraftAdvice, DraftDiagnosis, DraftInstruction, DraftMedication, DraftReferral,
@@ -79,6 +81,9 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   ayuSuggestedQuestions: AyuSuggestedQuestion[] = [];
   ayuRefineText = '';
   private ayuNoteUuid = '';
+  private ayuNoteValue = '';
+  private ayuLoaded = false;
+  private draftLoaded = false;
 
   hasEnoughInfo = true;
 
@@ -123,7 +128,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   aiAdvices: string[] = [];
   aiTests: string[] = [];
   aiReferrals: { speciality: string; facility: string; priority: string; reason: string }[] = [];
-  aiFollowUp: AiFollowUp | null = null;
+  aiFollowUps: AiFollowUp[] = [];
 
   addedMedicines: DraftMedication[] = [];
   medInstructionText = '';
@@ -181,10 +186,14 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     private v2Service: VisitSummaryV2Service,
     private coreService: CoreService,
     private router: Router,
-    private appConfigService: AppConfigService,
     private queueService: QueueService,
+    private appConfigService: AppConfigService,
+    private abdmService: AbdmService,
     private mobilabService: MobilabService
   ) {}
+
+  /** HI types picked in the ABDM popup for the current share; sent when the visit is completed. */
+  private abdmHiTypes: string[] = [];
 
   private getPatientOpenMrsId(): string {
     const identifiers = (this.patientInfo as any)?.identifiers || [];
@@ -199,7 +208,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       doctorUuid: doctor?.uuid,
       patientUuid: this.patientUuid || this.visit?.patient?.uuid,
       aiSurface,
-      suggestionRef: item?.diagnosis || item?.name || item?.speciality || item?.duration || (typeof item === 'string' ? item : undefined),
+      suggestionRef: Array.isArray(item) ? undefined : item?.diagnosis || item?.name || item?.speciality || item?.duration || item?.reason || (typeof item === 'string' ? item : undefined),
       rawSuggestion: item,
       doctorName: getCacheData(true, doctorDetails.USER)?.person?.display,
       patientOpenMrsId: this.getPatientOpenMrsId(),
@@ -243,8 +252,26 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     if (!notes || !this.canWrite()) { return; }
     this.v2Service.saveInteractionNote(this.patientUuid, this.visitNoteUuid, notes, this.ayuNoteUuid).subscribe(res => {
       this.ayuNoteUuid = res?.uuid || this.ayuNoteUuid;
-      this.loadAiDiagnosis(notes, true);
+      this.ayuNoteValue = notes;
+      this.loadAiDiagnosis(this.buildDdxNotes(), true);
     });
+  }
+
+  buildDdxNotes(): string {
+    return [this.ayuNoteValue, ...this.outcomeNotes.map(n => n.value)]
+      .map(v => String(v || '').trim())
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private rerunDdxForNotes(force = false): void {
+    if (this.visitCompleted || !this.canWrite()) { return; }
+    this.loadAiDiagnosis(this.buildDdxNotes(), true, force);
+  }
+
+  private maybeLoadInitialDdx(): void {
+    if (!this.draftLoaded || !this.ayuLoaded) { return; }
+    this.loadAiDiagnosis(this.buildDdxNotes());
   }
 
   private buildAyuNotes(): string {
@@ -284,12 +311,18 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
 
   private loadInteractionNote(): void {
     this.aiDiagnosisState = 'loading';
+    this.ayuLoaded = false;
     this.v2Service.loadInteractionNote(this.patientUuid, this.visitUuid).subscribe({
       next: note => {
         this.ayuNoteUuid = note.uuid;
-        this.loadAiDiagnosis(note.value);
+        this.ayuNoteValue = note.value;
+        this.ayuLoaded = true;
+        this.maybeLoadInitialDdx();
       },
-      error: () => this.loadAiDiagnosis()
+      error: () => {
+        this.ayuLoaded = true;
+        this.maybeLoadInitialDdx();
+      }
     });
   }
 
@@ -334,7 +367,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   }
 
   private loadDraft(): void {
-    this.v2Service.loadDraftNote(this.patientUuid, this.visitUuid, [this.visitNoteUuid].filter(Boolean)).subscribe(draft => {
+    this.draftLoaded = false;
+    this.v2Service.loadDraftNote(this.patientUuid, this.visitUuid, [this.visitNoteUuid].filter(Boolean)).subscribe({ next: draft => {
       this.addedDiagnoses = draft.diagnoses;
       this.addedMedicines = draft.medications;
       this.advices = draft.advices;
@@ -356,7 +390,12 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       if (this.addedDiagnoses.length && !this.addedMedicines.length) {
         this.loadAiTreatment();
       }
-    });
+      this.draftLoaded = true;
+      this.maybeLoadInitialDdx();
+    }, error: () => {
+      this.draftLoaded = true;
+      this.maybeLoadInitialDdx();
+    } });
   }
 
   private canWrite(): boolean {
@@ -460,7 +499,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
         this.aiAdvices = result.advices;
         this.aiTests = result.tests;
         this.aiReferrals = result.referrals;
-        this.aiFollowUp = result.followUp;
+        this.aiFollowUps = result.followUps;
         this.aiMedicationState = 'ready';
       },
       error: () => {
@@ -477,15 +516,15 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   }
 
   retryAiDiagnosis(): void {
-    this.loadAiDiagnosis(this.buildAyuNotes(), true);
+    this.loadAiDiagnosis(this.buildDdxNotes(), true);
   }
 
-  private loadAiDiagnosis(notes = '', recompute = false): void {
+  private loadAiDiagnosis(notes = '', recompute = false, force = false): void {
     if (!this.visit || !this.patientInfo) { return; }
     this.aiDiagnosisState = 'loading';
     this.aiResponseReceived = false;
     this.aiDiagnosisSub?.unsubscribe();
-    this.aiDiagnosisSub = this.v2Service.loadAiDiagnosis(this.patientInfo, this.visit, notes, this.visitCompleted, recompute && !!notes.trim()).subscribe({
+    this.aiDiagnosisSub = this.v2Service.loadAiDiagnosis(this.patientInfo, this.visit, notes, this.visitCompleted, recompute, force).subscribe({
       next: result => {
         this.aiResponseReceived = true;
         this.aiClinicalSummary = result.summary;
@@ -813,10 +852,10 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     };
   }
 
-  applyAiFollowUp(): void {
-    if (!this.aiFollowUp) { return; }
+  applyAiFollowUp(followUp: AiFollowUp): void {
+    if (!followUp) { return; }
     this.wantFollowUp = true;
-    this.followUpReason = this.aiFollowUp.reason || this.followUpReason;
+    this.followUpReason = followUp.reason || this.followUpReason;
   }
 
   /** Save every selected test (like "Add Advice"). */
@@ -873,11 +912,12 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.v2Service.saveNote(this.patientUuid, this.visitNoteUuid, value).subscribe(res => {
       this.outcomeNotes.push({ value, uuid: res?.uuid || '' });
       this.newNoteText = '';
+      this.rerunDdxForNotes();
     });
   }
 
   deleteNote(index: number, uuid?: string): void {
-    this.v2Service.removeDraftItem(this.outcomeNotes, index, uuid);
+    this.v2Service.removeDraftItem(this.outcomeNotes, index, uuid, () => this.rerunDdxForNotes(true));
   }
 
   cancelNote(): void {
@@ -1002,7 +1042,15 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     mobilab$.subscribe(({ proceed, tests }) => {
       this.tests = tests; // booked tests are now marked (and may have new obs uuids)
       if (!proceed) { return; }
-      this.coreService.openSharePrescriptionConfirmModal({ namcoReferral }).subscribe((confirmed: boolean) => {
+      // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
+    // otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
+    this.abdmService.resolveAbhaDetails(this.patientInfo, this.visit?.attributes);
+    this.abdmHiTypes = [];
+    this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(
+      filter((hiTypes) => hiTypes !== null), // doctor closed the ABDM popup -> abort share
+      tap((hiTypes) => this.abdmHiTypes = hiTypes),
+      switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ namcoReferral }))
+    ).subscribe((confirmed: boolean) => {
         if (!confirmed) { return; }
         if (namcoReferral) {
           this.referToNamco(namcoReferral);
@@ -1053,6 +1101,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
         this.prescriptionShared = true;
         this.visitCompleted = true;
         this.queueService.markPrescriptionShared(this.visitUuid).subscribe();
+        // ABDM: link this visit's care context with the selected HI types
+        this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patientInfo, encounterUuid: res.uuid, hiTypes: this.abdmHiTypes });
         this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
           if (result === 'view') {
             this.coreService.openVisitPrescriptionModal({ uuid: this.visitUuid });
@@ -1063,6 +1113,29 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       },
       error: () => this.showSharePrescriptionError()
     });
+  }
+
+  /**
+   * ABDM: visit data previewed in the HI-type selection popup
+   * @returns {AbdmCareContextData}
+   */
+  private getAbdmCareContextData(): AbdmCareContextData {
+    return {
+      visit: this.visit,
+      patient: this.patientInfo,
+      provider: this.provider,
+      vitals: (this.visit?.encounters as any[])?.find((e) => e?.encounterType?.display === visitTypes.VITALS)?.obs ?? [],
+      diagnosis: this.addedDiagnoses.map((d) => ({ diagnosisName: d.name, diagnosisType: d.type, diagnosisStatus: d.status })),
+      medicines: this.addedMedicines,
+      tests: this.tests,
+      advices: this.advices,
+      followUp: {
+        wantFollowUp: this.wantFollowUp === null ? null : (this.wantFollowUp ? 'Yes' : 'No'),
+        followUpDate: this.followUpDate,
+        followUpTime: this.followUpTime,
+        followUpReason: this.followUpReason
+      }
+    };
   }
 
   private showSharePrescriptionError(): void {

@@ -101,12 +101,16 @@ export class MindmapService {
   *   When provided, Turn builds the PDF from this instead of re-reading OpenMRS,
   *   avoiding any read-after-write lag on the encounter just created.
   * @param {boolean} resend - Explicit resend (Update Prescription), sends again even if already notified once.
+  * @param {Function} onDone - Called once Turn has answered, whatever the outcome (sent, 409,
+  *   422 or error), or straight away if Turn is not configured. Turn saves any feedback the
+  *   patient gave earlier before it answers, so the caller ends the visit here.
   * @return {void}
   */
-  notifyPrescriptionOnTurn(visitUuid: string, visit?: any, resend?: boolean): void {
+  notifyPrescriptionOnTurn(visitUuid: string, visit?: any, resend?: boolean, onDone?: () => void): void {
     const isTurnServer = (environment as any).isTurnServer === true;
     const turnUrl = (environment as any).turnNotifyURL;
     if (!isTurnServer || !turnUrl || !visitUuid) {
+      onDone?.();
       return;
     }
     const body: any = { visit_uuid: visitUuid };
@@ -119,7 +123,16 @@ export class MindmapService {
     this.http
       .post(`${turnUrl.replace(/\/+$/, '')}/webhooks/turn/prescription/notify`, body)
       .subscribe({
-        error: (err) => console.error('Turn prescription notify failed:', err)
+        next: (res: any) => {
+          if (res?.success !== true) {
+            console.warn('Turn prescription notify: not confirmed as shared', res);
+          }
+          onDone?.();
+        },
+        error: (err) => {
+          console.error('Turn prescription notify failed:', err);
+          onDone?.();
+        }
       });
   }
 

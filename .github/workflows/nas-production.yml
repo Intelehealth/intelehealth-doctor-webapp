@@ -1,33 +1,34 @@
-name: nas-ida5-web
+name: NAS production
 
 on:
-  workflow_dispatch:  # Allows manual trigger
+  push:
+    branches:
+      - nas_production_master
 
-# Prevent two deployments to the same branch from overlapping
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: webapp-deploy-nasprod
   cancel-in-progress: false
 
 jobs:
   build-and-deploy:
-    name: Deploy to ${{ matrix.name }}
+    name: build-and-deploy
+    if: github.ref == 'refs/heads/nas_production_master'
     runs-on: ubuntu-latest
 
-    strategy:
-      fail-fast: false   # A failure on one server doesn't cancel the other
-      matrix:
-        include:
-          - name: nas-staging-new
-            host_secret: NASSTAGINGNEW_HOST
-
     env:
-      DEPLOY_HOST: ${{ secrets[matrix.host_secret] }}
+      DEPLOY_HOST: ${{ secrets.NASPROD_HOST }}
 
     steps:
+      - name: Check deploy host secret
+        run: |
+          if [ -z "$DEPLOY_HOST" ]; then
+            echo "::error::NASPROD_HOST secret is empty or not set; aborting deploy"
+            exit 1
+          fi
+
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # STEP 1: Fetch this server's .env to use during the build
       - name: Download .env via Native SCP
         run: |
           mkdir -p ~/.ssh
@@ -38,14 +39,11 @@ jobs:
 
           scp -i ~/.ssh/id_rsa ${{ secrets.REMOTE_USER }}@"$DEPLOY_HOST":/home/ubuntu/deploy/webapp/.env .env
 
-      # STEP 2: Build the Docker image (built separately per server,
-      # because each server's .env is baked in at build time)
       - name: Build and Save Docker Image
         run: |
           docker build -t intelehealth-webapp:latest .
           docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
 
-      # STEP 3: Transfer the built image to the server
       - name: Upload Image to Server
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -55,7 +53,6 @@ jobs:
           source: "webapp_image.tar.gz"
           target: "/tmp"
 
-      # STEP 4: Restart the container
       - name: Deploy Container
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -70,8 +67,6 @@ jobs:
             docker stop webapp-container || true
             docker rm webapp-container || true
 
-            # --restart unless-stopped: come back automatically after
-            # Docker daemon restarts or server reboots
             docker run -d \
               --name webapp-container \
               --restart unless-stopped \
@@ -79,6 +74,5 @@ jobs:
               --env-file /home/ubuntu/deploy/webapp/.env \
               intelehealth-webapp:latest
 
-            # Clean up the uploaded archive and old dangling images
             rm -f /tmp/webapp_image.tar.gz
             docker image prune -f
