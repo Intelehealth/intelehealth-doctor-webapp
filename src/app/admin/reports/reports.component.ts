@@ -16,6 +16,16 @@ export class ReportsComponent {
 
   active: number = 1;
   callData: any[];
+  isTurnServer: boolean = !!environment.isTurnServer;
+  // Nudges and video calls can repeat per visit, so they get their own event-level report
+  // instead of extra columns on the visit listing.
+  nudgeConsultationReports = [
+    {
+      id: 3,
+      name: 'List of Nudge and Video Consultation events between two dates',
+      buttonName: 'Create Report'
+    }
+  ];
   // Turn calls are direct patient<->doctor, so there's no Sevika/CHW; the backend
   // sends block/village/state instead of district/state for those rows.
   callDataColumns: any = environment.isTurnServer ? [
