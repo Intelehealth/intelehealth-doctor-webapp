@@ -6,6 +6,9 @@ RUN npm install --legacy-peer-deps
 
 COPY . .
 
+# The environment generator uses CI to provide safe placeholder values for
+# required variables that are absent from the build context.
+ENV CI=true
 RUN npm run build -- --configuration=production
 
 FROM nginx:alpine

@@ -1492,6 +1492,13 @@ export class VisitSummaryV2Service {
     return value;
   }
 
+ 
+  private getObsText(obs: ObsModel): string {
+    const value = this.visitService.getData(obs)?.value;
+    if (typeof value !== 'string') { return value; }
+    return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+
   private parseCheckUpReason(encounters: EncounterModel[]): {
     chiefComplaints: string[]; complaintDetails: ComplaintDetail[]; associatedSymptoms: SymptomGroup[];
   } {
@@ -1503,7 +1510,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display !== visitTypes.CURRENT_COMPLAINT) { return; }
-        const parsed = this.visitService.getData(obs)?.value;
+        const parsed = this.getObsText(obs);
         if (!parsed) { return; }
         const currentComplaint = parsed.split('<b>');
         for (let i = 0; i < currentComplaint.length; i++) {
@@ -1553,7 +1560,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display !== 'PHYSICAL EXAMINATION') { return; }
-        const parsed = this.visitService.getData(obs)?.value?.replace(new RegExp('<br/>►', 'g'), '');
+        const parsed = this.getObsText(obs)?.replace(new RegExp('<br/>►', 'g'), '');
         if (!parsed) { return; }
         const physicalExam = parsed.split('<b>');
         for (let i = 0; i < physicalExam.length; i++) {
@@ -1589,7 +1596,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display === visitTypes.MEDICAL_HISTORY) {
-          const parsed = this.visitService.getData(obs)?.value?.split('<br/>') || [];
+          const parsed = this.getObsText(obs)?.split('<br/>') || [];
           parsed.forEach((line: string) => {
             if (!line) { return; }
             const splitByDash = line.split('-');
@@ -1600,7 +1607,7 @@ export class VisitSummaryV2Service {
           });
         }
         if (obs.concept?.display === visitTypes.FAMILY_HISTORY) {
-          const parsed = this.visitService.getData(obs)?.value?.split('<br/>') || [];
+          const parsed = this.getObsText(obs)?.split('<br/>') || [];
           parsed.forEach((line: string) => {
             if (!line) { return; }
             if (line.includes(':')) {
