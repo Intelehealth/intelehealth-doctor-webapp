@@ -103,7 +103,7 @@
     </div>
     <div class="vs2-divider"></div>
     <div class="vs2-vitals-grid">
-      <div class="vs2-vital-cell" *ngFor="let d of visit.diagnostics">
+      <div class="vs2-vital-cell" [class.vs2-ncd-highlight]="d.highlight" *ngFor="let d of visit.diagnostics">
         <span class="vs2-vital-label" [style.font-weight]="d.bold ? 'bold' : null">{{ d.label }}</span>
         <span class="vs2-vital-value" [style.font-weight]="d.bold ? 'bold' : null">{{ d.value }}</span>
       </div>

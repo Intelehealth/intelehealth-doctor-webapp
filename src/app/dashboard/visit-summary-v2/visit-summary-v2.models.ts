@@ -30,6 +30,7 @@ export interface VitalCell {
   label: string;
   value: string;
   bold?: boolean;
+  highlight?: boolean;
 }
 
 export interface DocItem {

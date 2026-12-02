@@ -31,6 +31,7 @@ import {
   TIMING_OPTIONS
 } from './doctor-note.constants';
 import { NamcoReferralOutComponent } from '../namco-referral-out/namco-referral-out.component';
+import { MobilabService } from 'src/app/services/mobilab.service';
 
 type HistoryNoteKind = 'family' | 'pastMedical';
 
@@ -154,6 +155,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
 
   /** Referring (non-NAMCO) doctor with the NAMCO referral flow on — Referral section is app-namco-referral-out. */
   namcoReferralEnabled = false;
+  /** Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations. */
+  mobilabEnabled = false;
   private isReferringToNamco = false;
   @ViewChild(NamcoReferralOutComponent) private namcoReferral?: NamcoReferralOutComponent;
 
@@ -185,7 +188,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     private router: Router,
     private queueService: QueueService,
     private appConfigService: AppConfigService,
-    private abdmService: AbdmService
+    private abdmService: AbdmService,
+    private mobilabService: MobilabService
   ) {}
 
   /** HI types picked in the ABDM popup for the current share; sent when the visit is completed. */
@@ -358,6 +362,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.followUpTimeSlots = this.v2Service.getFollowUpTimeSlots();
     // The Referral Consent step only applies to the referring (non-NAMCO) doctor.
     this.namcoReferralEnabled = !!this.appConfigService?.namco_referral_section && !isNamcoDoctor(this.provider);
+    this.mobilabEnabled = !!this.appConfigService?.mobilab_section;
     this.familyHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.family_history_notes;
     this.pastMedicalHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.past_medical_history_notes;
   }
@@ -1051,7 +1056,13 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     }
     if (this.namcoReferral && !this.namcoReferral.validateForShare()) { return; }
     const namcoReferral = this.namcoReferral?.confirmedNamcoReferral || null;
-    // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
+    const mobilab$ = this.mobilabEnabled
+      ? this.mobilabService.confirmAndBook(this.visit, this.tests)
+      : of({ proceed: true, tests: this.tests });
+    mobilab$.subscribe(({ proceed, tests }) => {
+      this.tests = tests; // booked tests are now marked (and may have new obs uuids)
+      if (!proceed) { return; }
+      // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
     // otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
     this.abdmService.resolveAbhaDetails(this.patientInfo, this.visit?.attributes);
     this.abdmHiTypes = [];
@@ -1060,12 +1071,13 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       tap((hiTypes) => this.abdmHiTypes = hiTypes),
       switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ namcoReferral }))
     ).subscribe((confirmed: boolean) => {
-      if (!confirmed) { return; }
-      if (namcoReferral) {
-        this.referToNamco(namcoReferral);
-      } else {
-        this.completeVisitAndShare();
-      }
+        if (!confirmed) { return; }
+        if (namcoReferral) {
+          this.referToNamco(namcoReferral);
+        } else {
+          this.completeVisitAndShare();
+        }
+      });
     });
   }
 

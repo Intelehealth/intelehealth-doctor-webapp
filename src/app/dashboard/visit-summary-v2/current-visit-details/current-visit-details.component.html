@@ -60,6 +60,16 @@
         <span class="vs2-vital-value">{{ v.value || 'Not informed' }}</span>
       </div>
     </div>
+    <!-- NCD: BP Reading 1..3 + Final Reading -->
+    <ng-container *ngIf="bpReadings.length">
+      <h4 class="vs2-subhead vs2-bp-title">Blood Pressure</h4>
+      <div class="vs2-bp-grid">
+        <div class="vs2-bp-cell" *ngFor="let r of bpReadings">
+          <span class="vs2-bp-label">{{ r.label }}</span>
+          <span class="vs2-bp-value">{{ r.value }}</span>
+        </div>
+      </div>
+    </ng-container>
   </div>
 </section>
 
@@ -72,7 +82,7 @@
   <div class="vs2-divider"></div>
   <div class="vs2-section-body" *ngIf="!collapsed['diagnostics']">
     <div class="vs2-vitals-grid">
-      <div class="vs2-vital-cell" *ngFor="let d of diagnostics">
+      <div class="vs2-vital-cell" [class.vs2-ncd-highlight]="d.highlight" *ngFor="let d of diagnostics">
         <span class="vs2-vital-label" [style.font-weight]="d.bold ? 'bold' : null">{{ d.label }}</span>
         <span class="vs2-vital-value" [style.font-weight]="d.bold ? 'bold' : null">{{ d.value }}</span>
       </div>
