@@ -1,3 +1,4 @@
+import { MobilabService } from 'src/app/services/mobilab.service';
 import { Component, OnDestroy, OnInit, ViewChild, AfterViewInit, ElementRef, ViewContainerRef, SimpleChanges } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageTitleService } from 'src/app/core/page-title/page-title.service';
@@ -37,6 +38,7 @@ import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper
 import { ApiResponseModel, DataItemModel, DiagnosisModel, DiagnosticModel, DocImagesModel, EncounterModel, EncounterProviderModel, MedicineModel, ObsApiResponseModel, ObsModel, PatientHistoryModel, PatientIdentifierModel, PatientModel, PatientVisitSection, PatientVisitSummaryConfigModel, PersonAttributeModel, ProviderAttributeModel, ProviderModel, RecentVisitsApiResponseModel, ReferralModel, SpecializationModel, TestModel, VisitAttributeModel, VisitModel, VitalModel, DiagnosticUnit, DiagnosticName, DropdownItemModel, StandardMedicineModel } from 'src/app/model/model';
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { checkIsEnabled, VISIT_SECTIONS } from 'src/app/utils/visit-sections';
+import { NcdScreening, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
 import { NgSelectComponent } from '@ng-select/ng-select';
 import { NgxRolesService } from 'ngx-permissions';
 // import diagnostics from '../../core/data/diagnostics';
@@ -81,6 +83,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   hwPhoneNo: string;
   clinicName: string;
   vitalObs: ObsModel[] = [];
+  ncdScreening: NcdScreening | null = null;
+  bpReadings: { label: string; value: string }[] = [];
   cheifComplaints: string[] = [];
   checkUpReasonData: PatientHistoryModel[] = [];
   physicalExaminationData: PatientHistoryModel[] = [];
@@ -516,7 +520,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     private providerService: ProviderService,
     private insight: InsightService,
     private queueService: QueueService,
-    private abdmService: AbdmService) {
+    private abdmService: AbdmService,
+    private mobilabService: MobilabService) {
     Object.keys(this.appConfigService.patient_registration).forEach(obj => {
       this.patientRegFields.push(...this.appConfigService.patient_registration[obj].filter((e: { is_enabled: any; }) => e.is_enabled).map((e: { name: any; }) => e.name));
     });
@@ -865,6 +870,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             this.getAppointment(visit.uuid);
             this.getVisitProvider(visit.encounters);
             this.getVitalObs(visit.encounters);
+            this.ncdScreening = this.appConfigService.ncd_section ? parseNcdScreening(visit.encounters) : null;
+            this.bpReadings = this.getBpReadings();
             this.getCheckUpReason(visit.encounters);
             this.getPhysicalExamination(visit.encounters);
             this.getEyeImages(visit);
@@ -948,6 +955,37 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   * @param {EncounterModel[]} encounters - Array of encounters
   * @return {void}
   */
+  /**
+  * Whether a configured vital is listed: BP Systolic / Diastolic are left out while the NCD
+  * Blood Pressure readings show them.
+  */
+  showVitalInList(v: { uuid: string }): boolean {
+    return !(this.bpReadings.length && [conceptIds.conceptBpSystolic, conceptIds.conceptBpDiastolic].includes(v?.uuid));
+  }
+
+  /**
+  * NCD: BP Reading 1..3 + Final Reading. The SBP/DBP obs on the Vitals encounter carry the reading
+  * number in their comment ("1", "2", "3"); the highest number is the final reading.
+  * Empty for a normal single-reading visit (no comment) or when the NCD feature is off.
+  */
+  getBpReadings(): { label: string; value: string }[] {
+    if (!this.appConfigService.ncd_section) { return []; }
+    const readings: { [n: number]: { sbp?: any; dbp?: any } } = {};
+    this.vitalObs.forEach((o: ObsModel) => {
+      const n = Number(o.comment);
+      if (!n) { return; }
+      if (o.concept?.uuid === conceptIds.conceptBpSystolic) { readings[n] = { ...readings[n], sbp: o.value }; }
+      if (o.concept?.uuid === conceptIds.conceptBpDiastolic) { readings[n] = { ...readings[n], dbp: o.value }; }
+    });
+    const numbers = Object.keys(readings).map(Number);
+    if (!numbers.length) { return []; }
+    const bp = (n: number) => readings[n] ? `${readings[n].sbp ?? '-'}/${readings[n].dbp ?? '-'} mmHg` : 'Not taken';
+    return [
+      ...[1, 2, 3].map(n => ({ label: `BP Reading ${n}`, value: bp(n) })),
+      { label: 'Final Reading', value: bp(Math.max(...numbers)) }
+    ];
+  }
+
   getVitalObs(encounters: EncounterModel[]): void {
     encounters.forEach((enc: EncounterModel) => {
       if (enc.encounterType.display === visitTypes.VITALS) {
@@ -2989,10 +3027,15 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             ? (new Date().getTime() - this.consultationStartTime.getTime()) / 1000 // duration in seconds
             : null;
           const isFollowUpVisit = this.visit?.demarcation === visitTypes.FOLLOW_UP;
-
           const isRapidCompletion = this.hasAILLMEnabled && !this.hasFollowUp && !isFollowUpVisit && consultationDuration !== null && consultationDuration < 60; // less than 1 minute
           //Open Share Prescription Confirmation Modal
           const namcoReferral = this.getConfirmedNamcoReferral();
+          const mobilab$ = this.appConfigService?.mobilab_section
+            ? this.mobilabService.confirmAndBook(this.visit, this.tests)
+            : of({ proceed: true, tests: this.tests });
+          mobilab$.subscribe(({ proceed, tests }) => {
+          this.tests = tests;
+          if (!proceed) { return; }
           // ABDM: let the doctor pick HI types first. Popup opens only if abha_section is on and the patient has
           // ABHA number + ABHA address; otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
           let abdmHiTypes: string[] = [];
@@ -3140,6 +3183,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                 }
               });
             }
+          });
           });
         },
         error: (error) => {
