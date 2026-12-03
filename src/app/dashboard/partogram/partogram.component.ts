@@ -397,46 +397,40 @@ export class PartogramComponent implements OnInit, OnDestroy {
   }
 
   formatDateByClient(dateValue: any): string {
-    const adDate = this.parseIncomingDate(dateValue);
-    if (!adDate) {
-      return '';
-    }
-
-    if (!this.isNepalClient) {
-      return moment(adDate).format('YYYY/MM/DD');
-    }
-
-    const bsDate = this.nepaliDateService.gregorianToBs(adDate);
-    return bsDate
-      ? `${String(bsDate.day).padStart(2, '0')} ${this.nepaliDateService.monthNames[bsDate.month - 1]} ${bsDate.year} BS`
-      : moment(adDate).format('YYYY/MM/DD');
+    return this.nepaliDateService.formatClientDate(dateValue, this.isNepalClient);
   }
 
-  private parseIncomingDate(dateValue: any): Date | null {
-    if (!dateValue) {
-      return null;
+  /* OpenMRS encounterDatetime / obsDatetime: UTC wall clock, shown in browser-local time for Nepal. */
+  serverDate(value: any): string {
+    return this.nepaliDateService.formatServerDate(value, this.isNepalClient);
+  }
+
+  serverTime(value: any, timeFormat = 'HH:mm'): string {
+    return this.nepaliDateService.formatServerTime(value, this.isNepalClient, timeFormat);
+  }
+
+  serverDateTime(value: any, timeFormat = 'HH:mm', gregorianFormat = 'YYYY/MM/DD'): string {
+    return this.nepaliDateService.formatServerDateTime(value, this.isNepalClient, timeFormat, gregorianFormat);
+  }
+
+  /*
+   * Oxytocin, Medicine and IV fluids (19-21) are entered only by the nurse in the
+   * mobile app, which saves obsDatetime as UTC. Assessment and Plan (22, 23) come
+   * from the nurse or the doctor, so only obs created by the encounter's provider
+   * (the nurse) are treated as UTC. Doctor entries keep their original value.
+   */
+  private nurseObsDatetime(ob: any, enc: any, parameterIndex: number): any {
+    const nurseOnly = [19, 20, 21].includes(parameterIndex);
+    const nurseOrDoctor = [22, 23].includes(parameterIndex);
+    if (!nurseOnly && !(nurseOrDoctor && this.isCreatedByEncounterProvider(ob, enc))) {
+      return ob.obsDatetime;
     }
+    return this.nepaliDateService.serverUtcToIso(ob.obsDatetime, this.isNepalClient);
+  }
 
-    if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
-      return dateValue;
-    }
-
-    const formats = [
-      moment.ISO_8601,
-      'YYYY-MM-DDTHH:mm:ss.SSSZZ',
-      'YYYY-MM-DDTHH:mm:ssZZ',
-      'DD/MM/YYYY hh:mm A',
-      'DD/MM/YYYY HH:mm',
-      'DD/MM/YYYY'
-    ];
-
-    const parsed = moment(dateValue, formats as any, true);
-    if (parsed.isValid()) {
-      return parsed.toDate();
-    }
-
-    const fallback = new Date(dateValue);
-    return Number.isNaN(fallback.getTime()) ? null : fallback;
+  private isCreatedByEncounterProvider(ob: any, enc: any): boolean {
+    const creatorPersonUuid = ob?.creator?.person?.uuid;
+    return !!creatorPersonUuid && (enc?.encounterProviders || []).some((ep: any) => ep?.provider?.person?.uuid === creatorPersonUuid);
   }
 
   ngOnDestroy(): void {
@@ -869,6 +863,7 @@ export class PartogramComponent implements OnInit, OnDestroy {
           
           const parameterIndex = this.parameters.findIndex((o: any) => o.conceptName == ob.concept.display);
           if (parameterIndex != -1) {
+            const obsDatetime = this.nurseObsDatetime(ob, enc, parameterIndex);
             const parameterValue = this.parameters.find((o: any) => o.conceptName == ob.concept.display);
             let valueIndex = -1;
             
@@ -891,7 +886,7 @@ export class PartogramComponent implements OnInit, OnDestroy {
                 if (!this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex]) {
                   this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex] = [];
                 }
-                this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex] = [...this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex], { value: ob.value, uuid: ob.uuid, creator: ob.creator, obsDatetime: ob.obsDatetime, canEdit: this.canEdit(ob.creator?.uuid), initial: this.getInitials(ob.creator?.person.display) }];
+                this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex] = [...this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex], { value: ob.value, uuid: ob.uuid, creator: ob.creator, obsDatetime, canEdit: this.canEdit(ob.creator?.uuid), initial: this.getInitials(ob.creator?.person.display) }];
                 break;
               case 27:
               case 28:
@@ -900,7 +895,7 @@ export class PartogramComponent implements OnInit, OnDestroy {
               case 19:
               case 21:
                 // this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex] = [...this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex], { value: ob.value.startsWith("{") ? JSON.parse(ob.value) : ob.value, uuid: ob.uuid, creator: ob.creator, obsDatetime: ob.obsDatetime, canEdit: this.canEdit(ob.creator?.uuid), initial: this.getInitials(ob.creator?.person.display) }];
-                this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex] = { value: ob.value.startsWith("{") ? JSON.parse(ob.value) : ob.value, uuid: ob.uuid, creator: ob.creator, obsDatetime: ob.obsDatetime, canEdit: this.canEdit(ob.creator?.uuid), initial: this.getInitials(ob.creator?.person.display) };
+                this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex] = { value: ob.value.startsWith("{") ? JSON.parse(ob.value) : ob.value, uuid: ob.uuid, creator: ob.creator, obsDatetime, canEdit: this.canEdit(ob.creator?.uuid), initial: this.getInitials(ob.creator?.person.display) };
                 break;
               default:
                 this.parameters[parameterIndex][`stage${stageNo}values`][valueIndex] = (parameterValue.alert) ? { value: ob.value, comment: ob.comment, uuid: ob.uuid, creator: ob.creator } : { value: ob.value, uuid: ob.uuid, creator: ob.creator };

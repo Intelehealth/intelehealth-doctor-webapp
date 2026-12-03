@@ -343,80 +343,50 @@ export class Stage3Component implements OnInit {
   }
 
   private formatDateYMD(value: any): string {
-    const adDate = this.parseIncomingDate(value);
-    if (!adDate) return '-';
-
-    if (this.isNepalClient) {
-      const bsDate = this.nepaliDateService.gregorianToBs(adDate);
-      if (bsDate) {
-        return `${String(bsDate.day).padStart(2, '0')} ${this.nepaliDateService.monthNames[bsDate.month - 1]} ${bsDate.year} BS`;
-      }
-    }
-
-    return moment(adDate).format('YYYY MMMM DD');
+    return this.nepaliDateService.formatClientDate(value, this.isNepalClient, 'YYYY MMMM DD') || '-';
   }
 
   private formatTime(value: any): string {
     if (!value) {
       return '-';
     }
-    const parsed = moment(value);
-    if (!parsed.isValid()) {
-      return this.toDisplayText(value);
-    }
-    return parsed.format('hh:mm A');
-  }
-
-  private parseIncomingDate(dateValue: any): Date | null {
-    if (!dateValue) {
-      return null;
-    }
-
-    if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
-      return dateValue;
-    }
-
-    const formats = [
-      moment.ISO_8601,
-      'YYYY-MM-DDTHH:mm:ss.SSSZZ',
-      'YYYY-MM-DDTHH:mm:ssZZ',
-      'DD/MM/YYYY hh:mm A',
-      'DD/MM/YYYY HH:mm',
-      'DD/MM/YYYY'
-    ];
-
-    const parsed = moment(dateValue, formats as any, true);
-    if (parsed.isValid()) {
-      return parsed.toDate();
-    }
-
-    const fallback = new Date(dateValue);
-    return Number.isNaN(fallback.getTime()) ? null : fallback;
+    const formatted = this.nepaliDateService.formatClientTime(value, this.isNepalClient, 'hh:mm A', ['HH:mm', 'hh:mm A', 'hh:mm a']);
+    return formatted || this.toDisplayText(value);
   }
 
   formatDateByClient(dateValue: any): string {
-    const adDate = this.parseIncomingDate(dateValue);
-    if (!adDate) {
-      return '';
-    }
-
-    if (!this.isNepalClient) {
-      return moment(adDate).format('YYYY/MM/DD');
-    }
-
-    const bsDate = this.nepaliDateService.gregorianToBs(adDate);
-    return bsDate ? this.nepaliDateService.formatBsDate(bsDate) : moment(adDate).format('YYYY/MM/DD');
+    return this.nepaliDateService.formatClientDate(dateValue, this.isNepalClient);
   }
 
-  formatDateTimeByClient(dateValue: any): string {
-    const adDate = this.parseIncomingDate(dateValue);
-    if (!adDate) {
-      return '';
-    }
+  /* OpenMRS encounterDatetime / obsDatetime: UTC wall clock, shown in browser-local time for Nepal. */
+  serverDate(value: any): string {
+    return this.nepaliDateService.formatServerDate(value, this.isNepalClient);
+  }
 
-    const datePart = this.formatDateByClient(adDate);
-    const timePart = moment(adDate).format('hh:mm a');
-    return `${datePart} ${timePart}`.trim();
+  serverTime(value: any, timeFormat = 'HH:mm'): string {
+    return this.nepaliDateService.formatServerTime(value, this.isNepalClient, timeFormat);
+  }
+
+  serverDateTime(value: any, timeFormat = 'HH:mm', gregorianFormat = 'YYYY/MM/DD'): string {
+    return this.nepaliDateService.formatServerDateTime(value, this.isNepalClient, timeFormat, gregorianFormat);
+  }
+
+  /*
+   * Assessment and Plan (Mother / Newborn) come from the nurse in the mobile app,
+   * which saves obsDatetime as UTC, or from the doctor on the web. Only obs created
+   * by the encounter's provider (the nurse) are treated as UTC; doctor entries keep
+   * their original value.
+   */
+  private nurseObsDatetime(ob: any, enc: any): any {
+    const creatorPersonUuid = ob?.creator?.person?.uuid;
+    const isNurseObs = !!creatorPersonUuid
+      && (enc?.encounterProviders || []).some((ep: any) => ep?.provider?.person?.uuid === creatorPersonUuid);
+    return isNurseObs ? this.nepaliDateService.serverUtcToIso(ob.obsDatetime, this.isNepalClient) : ob.obsDatetime;
+  }
+
+  /* Used for assessment / plan obsDatetime values; kept on the original browser-local time. */
+  formatDateTimeByClient(dateValue: any): string {
+    return this.nepaliDateService.formatLocalDateTime(dateValue, this.isNepalClient);
   }
 
   readDeliveryOutcome() {
@@ -435,8 +405,12 @@ export class Stage3Component implements OnInit {
     const apgar1 = this.getObsValueByConcept(sourceEncounter, ['Apgar at 1 min']);
     const apgar5 = this.getObsValueByConcept(sourceEncounter, ['Apgar at 5 min']);
 
-    this.deliveryOutcome.deliveryDate = this.formatDateYMD(deliveryDateObs || fallbackDateTime);
-    this.deliveryOutcome.deliveryTime = this.formatTime(deliveryTimeObs || fallbackDateTime);
+    this.deliveryOutcome.deliveryDate = deliveryDateObs
+      ? this.formatDateYMD(deliveryDateObs)
+      : (this.nepaliDateService.formatServerDate(fallbackDateTime, this.isNepalClient, 'YYYY MMMM DD') || '-');
+    this.deliveryOutcome.deliveryTime = deliveryTimeObs
+      ? this.formatTime(deliveryTimeObs)
+      : (this.serverTime(fallbackDateTime, 'hh:mm A') || '-');
     this.deliveryOutcome.deliveryMode = this.toDisplayText(this.getObsValueByConcept(sourceEncounter, ['Delivery Mode', 'Mode of Delivery', 'DELIVERY_MODE']));
     this.deliveryOutcome.placentaMembraneDelivery = this.toDisplayText(this.getObsValueByConcept(sourceEncounter, ['Placenta & Membrane Delivery', 'Placenta and Membrane Delivery', 'PLACENTA_MEMBRANE_STATUS']));
     this.deliveryOutcome.placentaDeliveryTime = this.formatTime(this.getObsValueByConcept(sourceEncounter, ['Placenta Delivery Time', 'PLACENTA_DELIVERY_TIME']));
@@ -515,7 +489,7 @@ export class Stage3Component implements OnInit {
       this.colIsSos[colIndex]    = isSos;
       this.colLabels[colIndex]   = label;
       for (const ob of (enc.obs || [])) {
-        this.assignObs(ob, colIndex);
+        this.assignObs(ob, colIndex, enc);
       }
     }
 
@@ -525,13 +499,13 @@ export class Stage3Component implements OnInit {
         this.colTimes[0]    = visitCompleteEnc.encounterDatetime;
         this.colEncUuids[0] = visitCompleteEnc.uuid;
         for (const observation of (visitCompleteEnc.obs || [])) {
-          this.assignObs(observation, 0);
+          this.assignObs(observation, 0, visitCompleteEnc);
         }
       }
     }
   }
 
-  private assignObs(ob: any, colIndex: number) {
+  private assignObs(ob: any, colIndex: number, enc: any) {
     const display = ob.concept?.display;
     if (!display) return;
 
@@ -542,7 +516,7 @@ export class Stage3Component implements OnInit {
         if (!Array.isArray(p.values[colIndex])) p.values[colIndex] = [];
         p.values[colIndex] = [...p.values[colIndex], {
           value: ob.value, uuid: ob.uuid, creator: ob.creator,
-          obsDatetime: ob.obsDatetime,
+          obsDatetime: this.nurseObsDatetime(ob, enc),
           canEdit: this.userId === ob.creator?.uuid,
           initial: this.getInitials(ob.creator?.person?.display)
         }];
@@ -575,7 +549,7 @@ export class Stage3Component implements OnInit {
         if (!Array.isArray(p.values[colIndex])) p.values[colIndex] = [];
         p.values[colIndex] = [...p.values[colIndex], {
           value: ob.value, uuid: ob.uuid, creator: ob.creator,
-          obsDatetime: ob.obsDatetime,
+          obsDatetime: this.nurseObsDatetime(ob, enc),
           canEdit: this.userId === ob.creator?.uuid,
           initial: this.getInitials(ob.creator?.person?.display)
         }];
@@ -1154,21 +1128,7 @@ export class Stage3Component implements OnInit {
     if (!time) {
       return '';
     }
-    const adDate = this.parseIncomingDate(time);
-    if (!adDate) {
-      return '';
-    }
-    let datePart: string;
-    if (this.isNepalClient) {
-      const bsDate = this.nepaliDateService.gregorianToBs(adDate);
-      datePart = bsDate
-        ? `${String(bsDate.day).padStart(2, '0')} ${this.nepaliDateService.monthNames[bsDate.month - 1]} ${bsDate.year} BS`
-        : moment(adDate).format('YYYY/MM/DD');
-    } else {
-      datePart = moment(adDate).format('YYYY/MM/DD');
-    }
-    const timePart = moment(adDate).format('HH:mm');
-    return `${datePart} ${timePart}`.trim();
+    return this.serverDateTime(time, 'HH:mm');
   }
 
 }

@@ -1,5 +1,21 @@
 import { Injectable } from '@angular/core';
 import NepaliDateConverter, { dateConfigMap } from 'nepali-date-converter';
+import * as moment from 'moment';
+
+const INCOMING_DATE_FORMATS: (string | moment.MomentBuiltinFormat)[] = [
+  moment.ISO_8601,
+  'YYYY-MM-DDTHH:mm:ss.SSSZZ',
+  'YYYY-MM-DDTHH:mm:ssZZ',
+  'DD/MM/YYYY hh:mm A',
+  'DD/MM/YYYY HH:mm',
+  'DD/MM/YYYY'
+];
+
+/* Matches strings that carry an explicit zone (trailing Z, +05:45, +0545, ...). */
+const EXPLICIT_OFFSET_REGEX = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
+
+/* 'yyyy-MM-dd HH:mm:ss', 'yyyy-MM-ddTHH:mm:ss.SSS+0530', ... -> [date, time] ignoring any zone suffix. */
+const SERVER_WALL_CLOCK_REGEX = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)/;
 
 export interface NepaliDate {
   year: number;
@@ -49,6 +65,139 @@ export class NepaliDateService {
     'Falgun',
     'Chaitra'
   ];
+
+  /*
+   * Parses an incoming date value into a moment in browser-local time, the same
+   * way the mobile app shows times in the device's local time.
+   * - Date objects and strings with an explicit offset are real instants.
+   * - Strings without an offset (e.g. 'DD/MM/YYYY hh:mm A', '2024-05-01') are
+   *   already wall-clock values and are returned unchanged.
+   */
+  toClientMoment(value: any, isNepalClient: boolean, extraFormats: string[] = []): moment.Moment | null {
+    if (value === undefined || value === null || value === '') {
+      return null;
+    }
+
+    if (value instanceof Date || moment.isMoment(value)) {
+      const instant = moment(value);
+      if (!instant.isValid()) {
+        return null;
+      }
+      return instant.local();
+    }
+
+    const text = String(value).trim();
+    let parsed = moment(text, [...INCOMING_DATE_FORMATS, ...extraFormats] as any, true);
+    if (!parsed.isValid()) {
+      const fallback = new Date(text);
+      if (Number.isNaN(fallback.getTime())) {
+        return null;
+      }
+      parsed = moment(fallback);
+    }
+
+    if (EXPLICIT_OFFSET_REGEX.test(text)) {
+      return parsed.local();
+    }
+
+    return parsed;
+  }
+
+  /*
+   * Encounter and obs times are pushed by the mobile app as UTC with no offset
+   * ('yyyy-MM-dd HH:mm:ss', see apps/mobile/src/core/utils/datetime.ts), so the
+   * database holds UTC wall-clock values. OpenMRS REST then labels them with the
+   * server's own zone (e.g. '...T15:49:00.000+0530'), which made the web show UTC.
+   * For Nepal, read the wall-clock digits as UTC and convert to browser-local time,
+   * so the web shows the same time as the app (device-local time).
+   */
+  toServerMoment(value: any, isNepalClient: boolean): moment.Moment | null {
+    if (!isNepalClient || value === undefined || value === null || value === '' || value instanceof Date) {
+      return this.toClientMoment(value, isNepalClient);
+    }
+
+    const match = SERVER_WALL_CLOCK_REGEX.exec(String(value).trim());
+    if (!match) {
+      return this.toClientMoment(value, isNepalClient);
+    }
+
+    const utc = moment.utc(`${match[1]}T${match[2]}`, ['YYYY-MM-DDTHH:mm:ss.SSS', 'YYYY-MM-DDTHH:mm:ss', 'YYYY-MM-DDTHH:mm'], true);
+    return utc.isValid() ? utc.local() : this.toClientMoment(value, isNepalClient);
+  }
+
+  /*
+   * Rewrites a mobile-app obsDatetime (UTC digits labelled with the server zone)
+   * as a real UTC ISO string, e.g. '2026-12-01T16:05:15.000+0530' becomes
+   * '2026-12-01T16:05:15.000Z'. The date pipe and sorting then treat it as the
+   * correct instant. Non-Nepal clients and unparseable values are returned as is.
+   */
+  serverUtcToIso(value: any, isNepalClient: boolean): any {
+    if (!isNepalClient || value === undefined || value === null || value === '' || value instanceof Date) {
+      return value;
+    }
+    const match = SERVER_WALL_CLOCK_REGEX.exec(String(value).trim());
+    if (!match) {
+      return value;
+    }
+    const utc = moment.utc(`${match[1]}T${match[2]}`, ['YYYY-MM-DDTHH:mm:ss.SSS', 'YYYY-MM-DDTHH:mm:ss', 'YYYY-MM-DDTHH:mm'], true);
+    return utc.isValid() ? utc.toISOString() : value;
+  }
+
+  /* Formats a date as BS for Nepal, otherwise with the given Gregorian format. */
+  formatClientDate(value: any, isNepalClient: boolean, gregorianFormat = 'YYYY/MM/DD'): string {
+    return this.formatMomentDate(this.toClientMoment(value, isNepalClient), isNepalClient, gregorianFormat);
+  }
+
+  /* Formats the time part in browser-local time. */
+  formatClientTime(value: any, isNepalClient: boolean, timeFormat = 'hh:mm a', extraFormats: string[] = []): string {
+    const m = this.toClientMoment(value, isNepalClient, extraFormats);
+    return m ? m.format(timeFormat) : '';
+  }
+
+  formatClientDateTime(value: any, isNepalClient: boolean, timeFormat = 'hh:mm a', gregorianFormat = 'YYYY/MM/DD'): string {
+    return this.formatMomentDateTime(this.toClientMoment(value, isNepalClient), isNepalClient, timeFormat, gregorianFormat);
+  }
+
+  /* Original behaviour: BS of the browser-local date plus browser-local time, no Nepal conversion. */
+  formatLocalDateTime(value: any, isNepalClient: boolean, timeFormat = 'hh:mm a', gregorianFormat = 'YYYY/MM/DD'): string {
+    return this.formatMomentDateTime(this.toClientMoment(value, false), isNepalClient, timeFormat, gregorianFormat);
+  }
+
+  /* Same as the client formatters, for OpenMRS encounterDatetime / obsDatetime values. */
+  formatServerDate(value: any, isNepalClient: boolean, gregorianFormat = 'YYYY/MM/DD'): string {
+    return this.formatMomentDate(this.toServerMoment(value, isNepalClient), isNepalClient, gregorianFormat);
+  }
+
+  formatServerTime(value: any, isNepalClient: boolean, timeFormat = 'HH:mm'): string {
+    const m = this.toServerMoment(value, isNepalClient);
+    return m ? m.format(timeFormat) : '';
+  }
+
+  formatServerDateTime(value: any, isNepalClient: boolean, timeFormat = 'hh:mm a', gregorianFormat = 'YYYY/MM/DD'): string {
+    return this.formatMomentDateTime(this.toServerMoment(value, isNepalClient), isNepalClient, timeFormat, gregorianFormat);
+  }
+
+  private formatMomentDate(m: moment.Moment | null, isNepalClient: boolean, gregorianFormat: string): string {
+    if (!m) {
+      return '';
+    }
+
+    if (isNepalClient) {
+      const bsDate = this.gregorianToBs(new Date(m.year(), m.month(), m.date(), 12, 0, 0, 0));
+      if (bsDate) {
+        return this.formatBsDate(bsDate);
+      }
+    }
+
+    return m.format(gregorianFormat);
+  }
+
+  private formatMomentDateTime(m: moment.Moment | null, isNepalClient: boolean, timeFormat: string, gregorianFormat: string): string {
+    if (!m) {
+      return '';
+    }
+    return `${this.formatMomentDate(m, isNepalClient, gregorianFormat)} ${m.format(timeFormat)}`.trim();
+  }
 
   getTodayBs(): NepaliDate | null {
     return this.gregorianToBs(new Date());

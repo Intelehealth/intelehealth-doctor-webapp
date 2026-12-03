@@ -155,58 +155,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     private nepaliDateService: NepaliDateService) { }
 
-  private parseIncomingDate(dateValue: any): Date | null {
-    if (!dateValue) {
-      return null;
-    }
-
-    if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
-      return dateValue;
-    }
-
-    const formats = [
-      moment.ISO_8601,
-      'YYYY-MM-DDTHH:mm:ss.SSSZZ',
-      'YYYY-MM-DDTHH:mm:ssZZ',
-      'DD/MM/YYYY hh:mm A',
-      'DD/MM/YYYY HH:mm',
-      'DD/MM/YYYY'
-    ];
-
-    const parsed = moment(dateValue, formats as any, true);
-    if (parsed.isValid()) {
-      return parsed.toDate();
-    }
-
-    const fallback = new Date(dateValue);
-    return Number.isNaN(fallback.getTime()) ? null : fallback;
-  }
-
   formatDateByClient(dateValue: any): string {
-    const adDate = this.parseIncomingDate(dateValue);
-    if (!adDate) {
-      return '';
-    }
-
-    if (!this.isNepalClient) {
-      return moment(adDate).format('YYYY/MM/DD');
-    }
-
-    const bsDate = this.nepaliDateService.gregorianToBs(adDate);
-    return bsDate
-      ? `${String(bsDate.day).padStart(2, '0')} ${this.nepaliDateService.monthNames[bsDate.month - 1]} ${bsDate.year} BS`
-      : moment(adDate).format('YYYY/MM/DD');
+    return this.nepaliDateService.formatClientDate(dateValue, this.isNepalClient);
   }
 
+  /* Used for encounter_datetime values (date/time of birth). */
   formatDateTimeByClient(dateValue: any): string {
-    const adDate = this.parseIncomingDate(dateValue);
-    if (!adDate) {
-      return '';
-    }
-
-    const datePart = this.formatDateByClient(adDate);
-    const timePart = moment(adDate).format('hh:mm a');
-    return `${datePart} ${timePart}`.trim();
+    return this.nepaliDateService.formatServerDateTime(dateValue, this.isNepalClient);
   }
 
   ngOnInit(): void {
