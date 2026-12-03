@@ -1,0 +1,65 @@
+<div class="mbt" data-test-id="mobilabTest">
+
+  <div class="mbt-fields" *ngIf="!readonly">
+    <div class="mbt-field">
+      <label class="mbt-label">{{ 'Testing Facility' | translate }}</label>
+      <div class="mbt-select-wrap">
+        <ng-select class="mbt-select" [items]="facilities" [ngModel]="selectedFacility" (ngModelChange)="onFacilityChange($event)" [clearable]="false"
+          [searchable]="true" placeholder="{{ 'Select testing facility' | translate }}" data-test-id="selectTestingFacility">
+        </ng-select>
+      </div>
+    </div>
+
+    <div class="mbt-field">
+      <label class="mbt-label">{{ 'Test' | translate }}</label>
+      <div class="mbt-select-wrap">
+        <ng-select class="mbt-select" [items]="testNames" [multiple]="true" [closeOnSelect]="false"
+          [clearable]="false" [searchable]="true" [loading]="loadingTests" [disabled]="!selectedFacility"
+          [ngModel]="selectedTests" (ngModelChange)="onTestsChange($event)" [searchFn]="searchTest"
+          placeholder="{{ (selectedFacility ? 'Select test' : 'Select testing facility first') | translate }}"
+          notFoundText="{{ 'No tests found' | translate }}" data-test-id="selectTest">
+          <ng-template ng-multi-label-tmp let-items="items">
+            <span class="mbt-select-count">{{ items.length }} {{ 'selected' | translate }}</span>
+          </ng-template>
+          <ng-template ng-option-tmp let-item="item" let-item$="item$">
+            <span class="mbt-check" [class.mbt-check-on]="item$.selected">
+              <mat-icon *ngIf="item$.selected">check</mat-icon>
+            </span>
+            {{ testLabels[item] || item }}
+          </ng-template>
+        </ng-select>
+      </div>
+    </div>
+  </div>
+
+  <div class="mbt-table" *ngIf="rows.length" data-test-id="mobilabTestRows">
+    <div class="mbt-row mbt-row-head">
+      <span>{{ 'Testing Facility' | translate }}</span>
+      <span>{{ 'Test' | translate }}</span>
+      <span></span>
+    </div>
+    <div class="mbt-row" *ngFor="let row of rows; let i = index">
+      <span class="mbt-facility">{{ row.facility }}</span>
+      <span class="mbt-chips">
+        <span class="mbt-chip" *ngFor="let t of row.tests"><mat-icon>check</mat-icon>{{ t.name }}</span>
+      </span>
+      <span class="mbt-row-action">
+        <button type="button" class="mbt-delete" *ngIf="!readonly" [disabled]="deleting || saving" (click)="removeRow(i)" [attr.data-test-id]="'btnDeleteTestRow' + i"
+          title="{{ 'Remove' | translate }}">
+          <mat-icon>delete_outline</mat-icon>
+        </button>
+      </span>
+    </div>
+  </div>
+
+  <div class="mbt-empty" *ngIf="readonly && !rows.length">{{ 'No tests added!' | translate }}</div>
+
+  <div class="mbt-actions" *ngIf="!readonly">
+    <button type="button" class="mbt-btn mbt-btn-cancel" [disabled]="!dirty || saving" (click)="cancel()" data-test-id="btnCancelMobilabTest">
+      {{ 'Cancel' | translate }}
+    </button>
+    <button type="button" class="mbt-btn mbt-btn-save" [disabled]="!dirty || saving" (click)="save()" data-test-id="btnSaveMobilabTest">
+      {{ 'Save' | translate }}
+    </button>
+  </div>
+</div>

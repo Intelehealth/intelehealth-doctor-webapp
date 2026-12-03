@@ -1,0 +1,71 @@
+<section class="ncd-card" *ngIf="data" data-test-id="ncdScreeningCard">
+  <button type="button" class="ncd-header" (click)="expanded = !expanded" [attr.aria-expanded]="expanded" data-test-id="btnToggleNcdScreening">
+    <span class="ncd-header-icon"><img src="assets/svgs/ncd-screening.svg" alt="" /></span>
+    <h2 class="ncd-title">{{ 'NCD Screening' | translate }}</h2>
+    <mat-icon class="ncd-chevron">{{ expanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+  </button>
+
+  <div class="ncd-body" *ngIf="expanded">
+    <div class="ncd-summary">
+      <div class="ncd-tile ncd-eligibility" data-test-id="ncdEligibility">
+        <div class="ncd-tile-title">{{ 'NCD Eligibility' | translate }}</div>
+        <div class="ncd-conditions">
+          <div class="ncd-condition" *ngFor="let check of data.conditionChecks">
+            <div class="ncd-condition-label">{{ check.label | translate }}</div>
+            <span class="ncd-status" [ngClass]="'ncd-status-' + check.status" [attr.data-test-id]="'ncdStatus' + check.label">
+              <mat-icon *ngIf="check.status === 'eligible'">check</mat-icon>
+              <mat-icon *ngIf="check.status === 'not-eligible'">close</mat-icon>
+              {{ statusLabel(check.status) | translate }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ncd-tile ncd-cbac" [class.ncd-cbac-high]="data.cbacHighRisk" [class.ncd-cbac-low]="data.cbacScore !== null && !data.cbacHighRisk" data-test-id="ncdCbacScore">
+        <div class="ncd-tile-title">{{ 'CBAC Score' | translate }}</div>
+        <div class="ncd-cbac-row">
+          <span class="ncd-cbac-score">
+            <ng-container *ngIf="data.cbacScore !== null; else noScore">{{ data.cbacScore }}/{{ data.cbacMaxScore }}</ng-container>
+            <ng-template #noScore>-</ng-template>
+          </span>
+          <span class="ncd-risk ncd-risk-high" *ngIf="data.cbacHighRisk">
+            <img class="ncd-risk-icon" src="assets/svgs/ncd-danger-triangle.svg" alt="" />
+            {{ 'High Risk above {{threshold}}' | translate: { threshold: highRiskThreshold } }}
+          </span>
+          <span class="ncd-risk ncd-risk-low" *ngIf="data.cbacScore !== null && !data.cbacHighRisk">
+            <mat-icon>check</mat-icon>
+            {{ 'Low Risk' | translate }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ncd-panel" [class.ncd-panel-open]="questionsExpanded" *ngIf="data.screeningQuestions.length" data-test-id="ncdScreeningQuestions">
+      <button type="button" class="ncd-panel-header" (click)="questionsExpanded = !questionsExpanded" [attr.aria-expanded]="questionsExpanded">
+        <span class="ncd-panel-title">{{ 'NCD Screening Questions' | translate }}</span>
+        <span class="ncd-panel-count">&bull; {{ data.screeningQuestions.length }} {{ 'Questions' | translate }}</span>
+        <mat-icon class="ncd-chevron">{{ questionsExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+      <div class="ncd-rows" *ngIf="questionsExpanded">
+        <div class="ncd-row" *ngFor="let row of data.screeningQuestions">
+          <span class="ncd-row-label">{{ row.prefix }} {{ row.label | translate }}</span>
+          <span class="ncd-row-value">{{ row.value | translate }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ncd-panel" [class.ncd-panel-open]="cbacExpanded" *ngIf="data.cbacQuestions.length" data-test-id="ncdCbacQuestions">
+      <button type="button" class="ncd-panel-header" (click)="cbacExpanded = !cbacExpanded" [attr.aria-expanded]="cbacExpanded">
+        <span class="ncd-panel-title">{{ 'CBAC Questionnaire' | translate }}</span>
+        <span class="ncd-panel-count">&bull; {{ data.cbacQuestions.length }} {{ 'Questions' | translate }}</span>
+        <mat-icon class="ncd-chevron">{{ cbacExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+      <div class="ncd-rows" *ngIf="cbacExpanded">
+        <div class="ncd-row" *ngFor="let row of data.cbacQuestions">
+          <span class="ncd-row-label">{{ row.prefix }} {{ row.label | translate }}</span>
+          <span class="ncd-row-value">{{ row.value | translate }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

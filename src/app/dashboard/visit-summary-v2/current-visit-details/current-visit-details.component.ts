@@ -17,6 +17,7 @@ export class CurrentVisitDetailsComponent {
   @Input() patientHistory: DetailRow[] = [];
   @Input() familyHistory: DetailRow[] = [];
   @Input() vitals: VitalCell[] = [];
+  @Input() bpReadings: VitalCell[] = [];
   @Input() diagnostics: VitalCell[] = [];
   @Input() diagnosticsEnabled = false;
   @Input() generalExams: DetailRow[] = [];

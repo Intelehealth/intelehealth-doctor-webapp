@@ -1,10 +1,13 @@
-<div class="vs2-page">
+<div class="vs2-page" [class.vs2-page-has-ncd]="!!ncdScreening">
 
   <app-patient-header-card *ngIf="patient" [patient]="patient"></app-patient-header-card>
 
   <div class="vs2-in-progress-banner" *ngIf="showVisitInProgressBanner" data-test-id="visitInProgressBanner">
     {{ 'This visit is already in progress with Dr. {{name}}. You cannot edit or make changes to this visit.' | translate: { name: visitNoteDoctorName } }}
   </div>
+
+  <!-- NCD Screening: only when the NCD Screening feature is on and the visit has an NCD Screening encounter -->
+  <app-ncd-screening *ngIf="ncdScreening" class="vs2-ncd" [data]="ncdScreening"></app-ncd-screening>
 
   <div class="vs2-body">
 
@@ -108,6 +111,7 @@
             [patientHistory]="patientHistory"
             [familyHistory]="familyHistory"
             [vitals]="vitals"
+            [bpReadings]="bpReadings"
             [diagnostics]="diagnostics"
             [diagnosticsEnabled]="diagnosticsEnabled"
             [generalExams]="generalExams"
