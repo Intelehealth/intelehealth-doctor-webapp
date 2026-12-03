@@ -50,7 +50,7 @@
                       <ng-container *ngFor="let item of timeFullStage1; let i=index;">
                         <td [ngClass]="{ 'sos': item && encuuid1Full[i]?.enc_uuid && sosEncounterUUIDs.has(encuuid1Full[i].enc_uuid) }">
                           <div class="value-item" *ngIf="item">
-                            {{formatDateByClient(item)}} <br/> {{item|date:'HH:mm'}}
+                            {{serverDate(item)}} <br/> {{serverTime(item, 'HH:mm')}}
                             <ng-container *ngIf="item && encuuid1Full[i]?.enc_uuid && sosEncounterUUIDs.has(encuuid1Full[i].enc_uuid)">
                               <br>
                               <h5>SOS</h5>
@@ -62,7 +62,7 @@
                       <ng-container *ngFor="let item of timeFullStage2; let i=index;">
                         <td [ngClass]="{ 'sos': item && encuuid2Full[i]?.enc_uuid && sosEncounterUUIDs.has(encuuid2Full[i].enc_uuid) }">
                           <div class="value-item" *ngIf="item">
-                            {{formatDateByClient(item)}} <br/> {{item|date:'HH:mm'}}
+                            {{serverDate(item)}} <br/> {{serverTime(item, 'HH:mm')}}
                             <ng-container *ngIf="item && encuuid2Full[i]?.enc_uuid && sosEncounterUUIDs.has(encuuid2Full[i].enc_uuid)">
                               <br>
                               <h5>SOS</h5>
