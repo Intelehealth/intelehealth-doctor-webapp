@@ -12,8 +12,8 @@ import { environment } from 'src/environments/environment';
 })
 export class ReportListComponent {
   dataSource = new MatTableDataSource<any>();
-  // Card heading; tabs that reuse this list pass their own.
-  @Input() title: string = 'Report';
+  // visit listing report (patient report is hidden), so it is named after it.
+  @Input() title: string = environment.isTurnServer ? 'Visit Listing Report' : 'Report';
   // hideOnTurnServer: report is not shown when environment.isTurnServer is true.
   private readonly allReports = [
     {
