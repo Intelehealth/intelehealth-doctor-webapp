@@ -30,6 +30,20 @@
               </ng-container>
             </ng-template>
           </li>
+          <!-- Turn (testturn) only: hidden unless IS_TURN_SERVER is set. -->
+          <li *ngIf="isTurnServer" [ngbNavItem]="3">
+            <a ngbNavLink data-test-id="navNudgeConsultation">
+              <div class="chip-item chip-item-blue">
+                <img class="chip-img" src="assets/svgs/reports.svg" alt="" />
+                <div class="chip-info">
+                  <span>{{ 'Nudge & Consultation Report' | translate }}</span>
+                </div>
+              </div>
+            </a>
+            <ng-template ngbNavContent>
+              <app-report-list [title]="'Nudge & Consultation Report'" [reports]="nudgeConsultationReports"></app-report-list>
+            </ng-template>
+          </li>
         </ul>
         <div [ngbNavOutlet]="nav" class="mt-2"></div>
       </div>
