@@ -7,7 +7,7 @@
               <div class="chip-item chip-item-blue">
                 <img class="chip-img" src="assets/svgs/reports.svg" alt="" />
                 <div class="chip-info">
-                  <span>{{ 'Report' | translate }}</span>
+                  <span>{{ (isTurnServer ? 'Visit Listing Report' : 'Report') | translate }}</span>
                 </div>
               </div>
             </a>
@@ -36,12 +36,12 @@
               <div class="chip-item chip-item-blue">
                 <img class="chip-img" src="assets/svgs/reports.svg" alt="" />
                 <div class="chip-info">
-                  <span>{{ 'Nudge & Consultation Report' | translate }}</span>
+                  <span>{{ 'Nudge & WebRTC Consultation History Report' | translate }}</span>
                 </div>
               </div>
             </a>
             <ng-template ngbNavContent>
-              <app-report-list [title]="'Nudge & Consultation Report'" [reports]="nudgeConsultationReports"></app-report-list>
+              <app-report-list [title]="'Nudge & WebRTC Consultation History Report'" [reports]="nudgeConsultationReports"></app-report-list>
             </ng-template>
           </li>
         </ul>
