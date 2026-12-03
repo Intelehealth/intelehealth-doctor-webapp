@@ -43,6 +43,24 @@ export class ReoportService {
       return this.http.get(
         `${environment.base}/vl/${body.selectedData.value.field1}/${body.selectedData.value.field2}`, { reportProgress: true, observe: "events" });
     }
+
+    // Nudge & video consultation events report (Turn only). Placeholder: the backend /nce
+    // endpoint still has to be added.
+    if (body.reportId === 3) {
+      if (isFeaturePresent('reportEmail')) {
+        return this.http.post(
+          `${environment.base}/nce`,
+          {
+            startDate: body.selectedData.value.field1,
+            endDate: body.selectedData.value.field2,
+            receiver: body.selectedData.value.field3,
+            username: this.getSessionUsername()
+          },
+          { reportProgress: true, observe: "events" });
+      }
+      return this.http.get(
+        `${environment.base}/nce/${body.selectedData.value.field1}/${body.selectedData.value.field2}`, { reportProgress: true, observe: "events" });
+    }
   }
 
   /**
