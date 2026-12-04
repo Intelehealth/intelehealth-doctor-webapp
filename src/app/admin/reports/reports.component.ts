@@ -22,7 +22,7 @@ export class ReportsComponent {
   nudgeConsultationReports = [
     {
       id: 3,
-      name: 'List of Nudge and Video Consultation events between two dates',
+      name: 'List of WebRTC Consultation and Nudge events between two dates',
       buttonName: 'Create Report'
     }
   ];

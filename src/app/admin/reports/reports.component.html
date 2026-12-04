@@ -33,7 +33,7 @@
           <!-- Turn (testturn) only: hidden unless IS_TURN_SERVER is set. -->
           <li *ngIf="isTurnServer" [ngbNavItem]="3">
             <a ngbNavLink data-test-id="navNudgeConsultation">
-              <div class="chip-item chip-item-blue">
+              <div class="chip-item chip-item-blue chip-item-wide">
                 <img class="chip-img" src="assets/svgs/reports.svg" alt="" />
                 <div class="chip-info">
                   <span>{{ 'WebRTC Consultation & Nudge History Report' | translate }}</span>
@@ -41,7 +41,7 @@
               </div>
             </a>
             <ng-template ngbNavContent>
-              <app-report-list [title]="'Nudge & WebRTC Consultation History Report'" [reports]="nudgeConsultationReports"></app-report-list>
+              <app-report-list [title]="'WebRTC Consultation & Nudge History Report'" [reports]="nudgeConsultationReports"></app-report-list>
             </ng-template>
           </li>
         </ul>
