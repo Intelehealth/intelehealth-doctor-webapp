@@ -22,7 +22,7 @@
       </div>
     </div>
 
-    <div class="col-md-12 p-0 mb-3 patient-sticky-wrap" [class.has-banner]="showVisitInProgressBanner" data-test-id="patientStickyWrap">
+    <div class="col-md-12 p-0 mb-3 patient-sticky-wrap" [class.has-banner]="showVisitInProgressBanner" [class.no-sticky]="isTurnServer" data-test-id="patientStickyWrap">
       <div class="patient-info-main" data-test-id="patientInfoMainContainer">
         <div class="intel-card" data-test-id="patientInfoCard">
           <div class="card-body" data-test-id="patientInfoCardBody">
