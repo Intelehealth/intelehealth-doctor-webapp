@@ -42,6 +42,8 @@ export class DoctorIntakeFeedbackComponent {
   otherText: Record<string, string> = {};
   saving = false;
   errorMsg = '';
+  /** Set when Submit is clicked with required answers missing: highlights those questions. */
+  showMissing = false;
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: DoctorIntakeFeedbackDialogData,
@@ -55,7 +57,7 @@ export class DoctorIntakeFeedbackComponent {
   }
 
   /** Valid when answered (or optional and left blank), and a chosen "Other" has its text. */
-  private isValid(q: FeedbackQuestion): boolean {
+  isValid(q: FeedbackQuestion): boolean {
     const value = this.answers[q.key];
     if (!value) return !q.mandatory;
     return value !== OTHER_OPTION || !!this.otherText[q.key]?.trim();
@@ -82,7 +84,14 @@ export class DoctorIntakeFeedbackComponent {
   }
 
   submit(): void {
-    if (!this.canSubmit || this.saving) return;
+    if (this.saving) return;
+    // Submit stays clickable (shown lighter until complete): point out what is still missing.
+    if (!this.canSubmit) {
+      this.showMissing = true;
+      this.errorMsg = 'Please answer all required questions (*) before submitting.';
+      return;
+    }
+    this.showMissing = false;
     this.saving = true;
     this.errorMsg = '';
     this.doctorFeedbackService.save(this.buildPayload())

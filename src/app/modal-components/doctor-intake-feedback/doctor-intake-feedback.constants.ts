@@ -61,7 +61,7 @@ export const DOCTOR_INTAKE_FEEDBACK_QUESTIONS: FeedbackQuestion[] = [
   {
     key: 'time_effort',
     label: 'How did the information provided by Ayu affect the time and effort required to conduct the consultation?',
-    mandatory: true,
+    mandatory: false,
     options: [
       { code: 'reduced_history_time', label: "Reduced the time needed to collect the patient's history." },
       { code: 'reduced_questions', label: 'Reduced the number of questions I needed to ask the patient.' },

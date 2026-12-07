@@ -65,6 +65,16 @@
     }
   }
 
+  // Unanswered required question, after Submit was clicked too early.
+  .feedback-question.missing .question-label {
+    color: #E53935;
+  }
+
+  // Submit stays clickable; lighter until the required questions are answered.
+  .submit-btn.incomplete {
+    opacity: 0.45;
+  }
+
   .error-text {
     color: #E53935;
     font-size: 13px;

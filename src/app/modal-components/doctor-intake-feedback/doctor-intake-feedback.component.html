@@ -6,7 +6,8 @@
     </p>
 
     <div class="feedback-list">
-      <div class="feedback-question" *ngFor="let q of questions; let qi = index" [attr.data-test-id]="'feedbackQuestion' + qi">
+      <div class="feedback-question" *ngFor="let q of questions; let qi = index"
+        [class.missing]="showMissing && !isValid(q)" [attr.data-test-id]="'feedbackQuestion' + qi">
         <div class="question-label">
           {{ qi + 1 }}. {{ q.label | translate }}
           <span class="required-star" *ngIf="q.mandatory">*</span>
@@ -39,7 +40,8 @@
       (click)="cancel()" data-test-id="btnCancelDoctorIntakeFeedback">
       {{ 'Cancel' | translate }}
     </button>
-    <button class="modal-btn blue-btn" type="button" [disabled]="!canSubmit || saving"
+    <!-- Always clickable; shown lighter until the required questions are answered. -->
+    <button class="modal-btn blue-btn submit-btn" type="button" [class.incomplete]="!canSubmit" [disabled]="saving"
       (click)="submit()" data-test-id="btnSubmitDoctorIntakeFeedback">
       {{ (saving ? 'Saving...' : 'Submit Feedback') | translate }}
     </button>
