@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { MatTableDataSource } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { CoreService } from 'src/app/services/core/core.service';
-import { isReportEmailEnabled } from 'src/app/services/report.service';
+import { isFeaturePresent } from 'src/app/utils/utility-functions';
+import { environment } from 'src/environments/environment';
 
 @Component({
   selector: 'app-report-list',
@@ -11,11 +12,15 @@ import { isReportEmailEnabled } from 'src/app/services/report.service';
 })
 export class ReportListComponent {
   dataSource = new MatTableDataSource<any>();
-  reports = [
+  // visit listing report (patient report is hidden), so it is named after it.
+  @Input() title: string = environment.isTurnServer ? 'Visit Listing History Report' : 'Report';
+  // hideOnTurnServer: report is not shown when environment.isTurnServer is true.
+  private readonly allReports = [
     {
       id: 1,
       name: 'List of Patients between two dates',
-      buttonName: "Create Report"
+      buttonName: "Create Report",
+      hideOnTurnServer: true
     },
     {
       id: 2,
@@ -23,6 +28,9 @@ export class ReportListComponent {
       buttonName: "Create Report"
     }
   ];
+
+  // Tabs that reuse this list pass their own report rows; defaults to the listing reports above.
+  @Input() reports: any[] = this.allReports.filter(r => !(environment.isTurnServer && r.hideOnTurnServer));
 
   displayedColumns: string[] = ['name', 'buttonName'];
   constructor(private modalService: CoreService, private router: Router) { }
@@ -33,8 +41,8 @@ export class ReportListComponent {
       title: element.name,
       field1: 'Start date',
       field2: 'End date',
-      // data.field3 gates both the dialog's email input and its required/email validators (report-generator.component.ts).
-      field3: isReportEmailEnabled() ? 'Email address' : '',
+      // dialog's *ngIf for this input and its required/email validators (report-generator.component.ts).
+      field3: isFeaturePresent('reportEmail') ? 'Email address' : '',
       cancelBtnText: 'Cancel',
       confirmBtnText: 'Generate Report'
     };

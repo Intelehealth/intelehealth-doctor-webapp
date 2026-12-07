@@ -1,69 +1,78 @@
-name: Nasstaging-new
+name: NAS production
+
 on:
   push:
     branches:
-      - nas-ida5-development-master
-  workflow_dispatch:  # Allows manual trigger
-  
+      - nas_production_master
+
+concurrency:
+  group: webapp-deploy-nasprod
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
+    name: build-and-deploy
+    if: github.ref == 'refs/heads/nas_production_master'
     runs-on: ubuntu-latest
 
+    env:
+      DEPLOY_HOST: ${{ secrets.NASPROD_HOST }}
+
     steps:
+      - name: Check deploy host secret
+        run: |
+          if [ -z "$DEPLOY_HOST" ]; then
+            echo "::error::NASPROD_HOST secret is empty or not set; aborting deploy"
+            exit 1
+          fi
+
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # STEP 1: Fetch the .env from the server to use during the build
       - name: Download .env via Native SCP
         run: |
-          # Create the .ssh directory and add the private key
           mkdir -p ~/.ssh
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          
-          # Add the server to known_hosts to prevent interactive prompts
-          ssh-keyscan -H ${{ secrets.NASSTAGINGNEW_HOST }} >> ~/.ssh/known_hosts
-          
-          # Execute the download
-          scp -i ~/.ssh/id_rsa ${{ secrets.REMOTE_USER }}@${{ secrets.NASSTAGINGNEW_HOST }}:/home/ubuntu/deploy/webapp/.env .env
-      # STEP 2: Build the Docker image (Dockerfile will now find the .env)
+
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+          scp -i ~/.ssh/id_rsa ${{ secrets.REMOTE_USER }}@"$DEPLOY_HOST":/home/ubuntu/deploy/webapp/.env .env
+
       - name: Build and Save Docker Image
         run: |
-          # Move the downloaded .env to the root if scp nested it
-          mv .env ./ || true 
           docker build -t intelehealth-webapp:latest .
           docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
 
-      # STEP 3: Transfer the built image back to the server
       - name: Upload Image to Server
         uses: appleboy/scp-action@v0.1.7
         with:
-          host: ${{ secrets.NASSTAGINGNEW_HOST }}
+          host: ${{ env.DEPLOY_HOST }}
           username: ${{ secrets.REMOTE_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           source: "webapp_image.tar.gz"
           target: "/tmp"
 
-      # STEP 4: Restart the container
       - name: Deploy Container
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.NASSTAGINGNEW_HOST }}
+          host: ${{ env.DEPLOY_HOST }}
           username: ${{ secrets.REMOTE_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            set -e
             cd /tmp
             gunzip -c webapp_image.tar.gz | docker load
-            
+
             docker stop webapp-container || true
             docker rm webapp-container || true
-            
-            # Note: We still mount the .env at runtime just in case 
-            # your Node server (SSR) or Docker entrypoint needs it.
+
             docker run -d \
               --name webapp-container \
+              --restart unless-stopped \
               -p 81:80 \
               --env-file /home/ubuntu/deploy/webapp/.env \
               intelehealth-webapp:latest
-            
-           
+
+            rm -f /tmp/webapp_image.tar.gz
+            docker image prune -f

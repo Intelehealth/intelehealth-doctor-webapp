@@ -155,7 +155,6 @@ export class ConfigService {
    * @return {Observable<any>}
    */
   deleteImage(url: string, filePath: string): Observable<any> {
-    console.log("calling api delete............",url);
     return this.http.delete(url, { body: { filePath } });
   }
 
@@ -294,6 +293,16 @@ export class ConfigService {
   updateFeatureEnabledStatus(id: number, is_enabled: boolean): Observable<any> {
     const url = `${this.baseURL}/feature/updateIsEnabled/${id}`;
     return this.http.put(url, { is_enabled });
+  }
+
+  /**
+   * Get a single feature config by its key
+   * @param {string} key - feature key
+   * @return {Observable<any>}
+   */
+  getFeatureByKey(key: string): Observable<any> {
+    const url = `${this.baseURL}/feature/getByKey/${key}`;
+    return this.http.get(url);
   }
 
   /*
@@ -514,16 +523,6 @@ export class ConfigService {
     const url = `${this.baseURL}/ai-llm/updateIsEnabled/${id}`;
     return this.http.put(url, { is_enabled });
   }
-  
-  /**
-   * Get feature config by key
-   * @param {string} key - feature key
-   * @returns {Observable<any>}
-   */
-  getFeatureByKey(key: string): Observable<any> {
-    const url = `${this.baseURL}/feature/getByKey/${key}`;
-    return this.http.get(url);
-  }
 
   /**
    * @returns {Observable<any>}
@@ -558,6 +557,21 @@ export class ConfigService {
    */
   getAILLMRecordingByKey(key: String): Observable<any> {
     const url = `${this.baseURL}/ai-llm-recording/getByKey/${key}`;
+    return this.http.get(url);
+  }
+
+  getAILLMVoiceTranscript(): Observable<any> {
+    const url = `${this.baseURL}/ai-llm-voice-transcript/all`;
+    return this.http.get(url);
+  }
+
+  updateAILLMVoiceTranscriptEnabledStatus(id: number, is_enabled: boolean): Observable<any> {
+    const url = `${this.baseURL}/ai-llm-voice-transcript/updateIsEnabled/${id}`;
+    return this.http.put(url, { is_enabled });
+  }
+
+  getAILLMVoiceTranscriptByKey(key: String): Observable<any> {
+    const url = `${this.baseURL}/ai-llm-voice-transcript/getByKey/${key}`;
     return this.http.get(url);
   }
 

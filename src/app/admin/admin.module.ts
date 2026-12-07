@@ -57,9 +57,15 @@ import { PatientVisitDropdownComponent } from './admin-actions/patient-visit-dro
 import { HomeScreenComponent } from './admin-actions/home-screen/home-screen.component';
 import { WebrtcLogComponent } from './reports/webrtc-log/webrtc-log.component';
 import { AiLlmComponent } from './admin-actions/ai-llm/ai-llm.component';
+import { VoiceTranscriptsComponent } from './admin-actions/ai-llm/voice-transcripts/voice-transcripts.component';
+import { VoiceTranscriptDetailComponent } from './admin-actions/ai-llm/voice-transcripts/voice-transcript-detail/voice-transcript-detail.component';
 import { QmsComponent } from './admin-actions/qms/qms.component';
 import { InsightsComponent } from './insights/insights.component';
 import { PrescriptionNotesComponent } from './admin-actions/prescription-notes/prescription-notes.component';
+import { NamcoReferralComponent } from './admin-actions/namco-referral/namco-referral.component';
+import { VisitSummaryV2ConfigComponent } from './admin-actions/visit-summary-v2/visit-summary-v2.component';
+import { NcdComponent } from './admin-actions/ncd/ncd.component';
+import { MobilabComponent } from './admin-actions/mobilab/mobilab.component';
 
 
 // AoT requires an exported function for factories
@@ -166,6 +172,10 @@ const routes: Routes = [
             component: AiLlmComponent
           },
           {
+            path: 'ai-llm/voice-transcripts',
+            component: VoiceTranscriptsComponent
+          },
+          {
             path: 'qms',
             component: QmsComponent
           },
@@ -176,6 +186,22 @@ const routes: Routes = [
           {
             path: 'prescription-notes',
             component: PrescriptionNotesComponent
+          },
+          {
+            path: 'namco-referral',
+            component: NamcoReferralComponent
+          },
+          {
+            path: 'visit-summary-v2',
+            component: VisitSummaryV2ConfigComponent
+          },
+          {
+            path: 'ncd',
+            component: NcdComponent
+          },
+          {
+            path: 'mobilab',
+            component: MobilabComponent
           },
           {
             path: '',
@@ -218,8 +244,14 @@ const routes: Routes = [
     HomeScreenComponent,
     WebrtcLogComponent,
     AiLlmComponent,
+    VoiceTranscriptsComponent,
+    VoiceTranscriptDetailComponent,
     InsightsComponent,
     PrescriptionNotesComponent,
+    NamcoReferralComponent,
+    VisitSummaryV2ConfigComponent,
+    NcdComponent,
+    MobilabComponent,
     QmsComponent
   ],
   imports: [

@@ -22,6 +22,7 @@ import { WebrtcService } from 'src/app/services/webrtc.service';
 import { ProviderService } from 'src/app/services/provider.service';
 import { InsightService } from 'src/app/services/insight.service';
 import { QueueService } from 'src/app/services/queue.service';
+import { AbdmService } from 'src/app/abdm/abdm.service';
 import { VisitSummaryComponent } from './visit-summary.component';
 import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper.service';
 
@@ -33,7 +34,7 @@ import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper
  */
 /** Methods getVisit() calls that are unrelated to the in-progress message. */
 const COLLABORATORS: (keyof VisitSummaryComponent)[] = [
-  'checkVisitStatus', 'getAbhaDetails', 'getPastVisitHistory', 'maybeAutoStartCall',
+  'checkVisitStatus', 'getPastVisitHistory', 'maybeAutoStartCall',
   'checkIfPatientInteractionPresent', 'checkIfDiagnosisPresent', 'checkIfMedicationPresent',
   'checkIfAdditionalInstructionPresent', 'getAdvicesList', 'checkIfAdvicePresent', 'getTestsList',
   'checkIfTestPresent', 'checkIfReferralPresent', 'checkIfFollowUpPresent', 'checkIfReferralConsentPresent',
@@ -81,7 +82,8 @@ describe('VisitSummaryComponent', () => {
     const component: any = new VisitSummaryComponent(
       stub, stub, router, visitService, stub, stub, stub, stub, stub, stub, stub, stub,
       new VisitSummaryHelperService({} as any, {} as any, {} as any),
-      stub, appConfigService, rolesService, stub, stub, stub, stub, stub, stub
+      stub, appConfigService, rolesService, stub, stub, stub, stub, stub, stub,
+      { resolveAbhaDetails: () => {} } as any // AbdmService
     );
 
     COLLABORATORS.forEach((name) => spyOn(component, name));
@@ -210,7 +212,7 @@ describe('VisitSummaryComponent - patient ID in the rendered header', () => {
   const tmh = (value: string) => ({ attributeType: { display: 'TMH Case Number' }, value });
   const openMrsId = { identifierType: { display: 'OpenMRS ID' }, identifier: '16RGJ-8' };
 
-  const render = (attributes: any[], identifiers: any[], tnmStaging: boolean) => {
+  const render = (attributes: any[], identifiers: any[], tnmStaging: boolean, labels: { openMrs?: boolean; tmh?: boolean } = {}) => {
     const stub = {};
     TestBed.configureTestingModule({
       declarations: [VisitSummaryComponent],
@@ -240,7 +242,8 @@ describe('VisitSummaryComponent - patient ID in the rendered header', () => {
         { provide: WebrtcService, useValue: stub },
         { provide: ProviderService, useValue: stub },
         { provide: InsightService, useValue: stub },
-        { provide: QueueService, useValue: stub }
+        { provide: QueueService, useValue: stub },
+        { provide: AbdmService, useValue: stub }
       ],
       schemas: [NO_ERRORS_SCHEMA]
     });
@@ -256,6 +259,8 @@ describe('VisitSummaryComponent - patient ID in the rendered header', () => {
     spyOn(component, 'isFeatureAvailable').and.callFake((name: string) => name === 'tnmStaging' && tnmStaging);
     component.patient = { person: { attributes, preferredName: {} }, identifiers } as any;
     component.patientDisplayId = getPatientDisplayId(component.patient);
+    component.showOpenMrsIdLabel = !!labels.openMrs;
+    component.showTmhCaseNumberLabel = !!labels.tmh;
     fixture.detectChanges();
 
     const text = (selector: string) => fixture.nativeElement.querySelector(selector)?.textContent.trim() ?? null;
@@ -266,15 +271,15 @@ describe('VisitSummaryComponent - patient ID in the rendered header', () => {
   };
 
   it('shows the TMH Case Number with a "TMH Case Number:" label when the patient has one', () => {
-    expect(render([tmh('TMH-123')], [openMrsId], true)).toEqual({ id: 'TMH Case Number: TMH-123', label: 'TMH Case Number:' });
+    expect(render([tmh('TMH-123')], [openMrsId], true, { openMrs: true, tmh: true })).toEqual({ id: 'TMH Case Number: TMH-123', label: 'TMH Case Number:' });
   });
 
   it('keeps the "TMH Case Number:" label, with "NA", when the patient has no ID at all', () => {
-    expect(render([], [], true)).toEqual({ id: 'TMH Case Number: NA', label: 'TMH Case Number:' });
+    expect(render([], [], true, { openMrs: true, tmh: true })).toEqual({ id: 'TMH Case Number: NA', label: 'TMH Case Number:' });
   });
 
   it('shows the OpenMRS ID with an "OpenMRS ID:" label instead of "NA" when there is no TMH Case Number', () => {
-    const shown = render([], [openMrsId], true);
+    const shown = render([], [openMrsId], true, { openMrs: true, tmh: true });
 
     expect(shown.id).toBe('OpenMRS ID: 16RGJ-8');
     expect(shown.label).toBe('OpenMRS ID:');
@@ -282,5 +287,33 @@ describe('VisitSummaryComponent - patient ID in the rendered header', () => {
 
   it('shows the plain OpenMRS ID, with no label, when tnmStaging is off', () => {
     expect(render([], [openMrsId], false)).toEqual({ id: '16RGJ-8', label: null });
+  });
+
+  it('hides the TMH Case Number label by default and keeps the value visible', () => {
+    expect(render([tmh('TMH-123')], [openMrsId], true)).toEqual({ id: 'TMH-123', label: null });
+  });
+
+  it('hides the OpenMRS ID label by default and keeps the value visible', () => {
+    expect(render([], [openMrsId], true)).toEqual({ id: '16RGJ-8', label: null });
+  });
+
+  it('hides the label by default and keeps "NA" visible when the patient has no ID', () => {
+    expect(render([], [], true)).toEqual({ id: 'NA', label: null });
+  });
+
+  it('keeps the TMH Case Number label hidden when only the OpenMRS ID flag is true', () => {
+    expect(render([tmh('TMH-123')], [openMrsId], true, { openMrs: true })).toEqual({ id: 'TMH-123', label: null });
+  });
+
+  it('keeps the OpenMRS ID label hidden when only the TMH Case Number flag is true', () => {
+    expect(render([], [openMrsId], true, { tmh: true })).toEqual({ id: '16RGJ-8', label: null });
+  });
+
+  it('shows the TMH Case Number label when its flag is true', () => {
+    expect(render([tmh('TMH-123')], [openMrsId], true, { tmh: true }).label).toBe('TMH Case Number:');
+  });
+
+  it('shows the OpenMRS ID label when its flag is true', () => {
+    expect(render([], [openMrsId], true, { openMrs: true }).label).toBe('OpenMRS ID:');
   });
 });

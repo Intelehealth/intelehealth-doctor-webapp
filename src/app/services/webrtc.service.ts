@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, ElementRef } from '@angular/core';
 import { environment } from 'src/environments/environment';
+import { SKIP_ERROR_INTERCEPTOR } from '../core/interceptors/error-interceptor.context';
 import {
   LocalParticipant,
   LocalTrackPublication,
@@ -34,6 +35,11 @@ export class WebrtcService {
   private remoteElement: ElementRef | string | any;
   public visitHolderId: null;
 
+  // Connection state streams for UI/components to subscribe
+  public isReconnecting$ = new BehaviorSubject<boolean>(false);
+  public signalReconnecting$ = new Subject<void>();
+  // Synchronous flag for quick checks in components
+  public isCurrentlyReconnecting: boolean = false;
   // Connection quality streams
   public localConnectionQuality$ = new BehaviorSubject<ConnectionQuality | null>(null);
 
@@ -82,7 +88,29 @@ export class WebrtcService {
   }
 
   stopRecording(id: number, roomId: string) {
-    return this.http.get(`${environment.webrtcTokenServerUrl}api/stopRecording?id=${id}&roomId=${roomId}`);
+    return this.http.get(`${environment.webrtcTokenServerUrl}api/stopRecording?id=${id}&roomId=${roomId}`, {
+      context: new HttpContext().set(SKIP_ERROR_INTERCEPTOR, true)
+    });
+  }
+
+  /**
+  * Stop the recording while the page is being closed or reloaded, when an HttpClient
+  * request would be cancelled. keepalive lets the browser finish the request after unload.
+  */
+  stopRecordingOnUnload(id: number, roomId: string) {
+    fetch(`${environment.webrtcTokenServerUrl}api/stopRecording?id=${id}&roomId=${encodeURIComponent(roomId)}`, { keepalive: true })
+      .catch(err => console.error('stop recording on unload failed', err));
+  }
+
+  /**
+  * Report a recording start/stop failure to the backend so it is logged and alerted on,
+  * not only sent to Google Analytics.
+  */
+  reportRecordingError(payload: { action: string, roomId: string, visitId?: string, doctorId?: string, patientId?: string, recordingId?: number, error: string }) {
+    this.http.post(`${environment.webrtcTokenServerUrl}api/recordingError`, payload, {
+      context: new HttpContext().set(SKIP_ERROR_INTERCEPTOR, true)
+    })
+      .subscribe({ error: err => console.error('report recording error failed', err) });
   }
 
   async createRoomAndConnectCall({
@@ -137,7 +165,6 @@ export class WebrtcService {
         try {
           await this.room.localParticipant.setCameraEnabled(true);
         } catch (error) {
-          console.log("camera enable error", error)
           try { handleMediaError({ source: 'camera', error }); } catch(_e) {}
         }
 
@@ -145,7 +172,6 @@ export class WebrtcService {
         try {
           await this.room.localParticipant.setMicrophoneEnabled(true);
         } catch (error) {
-          console.log("microphone enable error", error)
           try { handleMediaError({ source: 'microphone', error }); } catch(_e) {}
         }
       })
@@ -156,11 +182,23 @@ export class WebrtcService {
       .on(RoomEvent.ParticipantConnected, handleParticipantConnect)
       .on(RoomEvent.TrackMuted, handleTrackMuted)
       .on(RoomEvent.TrackUnmuted, handleTrackUnmuted)
+      // Reconnection-related events
+      .on(RoomEvent.SignalReconnecting, () => {
+        this.signalReconnecting$.next();
+      })
+      .on(RoomEvent.Reconnecting, () => {
+        console.warn("⚠️ Reconnecting...");
+        this.isCurrentlyReconnecting = true;
+        this.isReconnecting$.next(true);
+      })
+      .on(RoomEvent.Reconnected, () => {
+        this.isCurrentlyReconnecting = false;
+        this.isReconnecting$.next(false);
+      })
       .on(RoomEvent.ConnectionQualityChanged, (quality: ConnectionQuality, participant: Participant) => {
         // Emit per-participant quality updates for UI consumption
         if ((participant as any)?.isLocal) {
           this.localConnectionQuality$.next(quality);
-          console.log(quality, " : localConnectionQuality");
         }
       });
 
@@ -173,7 +211,7 @@ export class WebrtcService {
       if (this.localContainer) this.localContainer.innerHTML = '';
       if (this.remoteContainer) this.remoteContainer.innerHTML = '';
     } catch (error) {
-      console.log('error: ', error);
+      console.error('error: ', error);
     }
   }
 
@@ -356,12 +394,9 @@ export class WebrtcService {
   /**
    * Noop function to be passed as default function if nothing passed
    */
-  noop() {
-    console.log('Not Implemented.')
-  }
+  noop() { }
 
   autoStartRecording(payload){
-    console.log("calling auto egress recording api...");
      return this.http.post(`${environment.webrtcTokenServerUrl}api/autoStartRecording`, payload);
   }
 
