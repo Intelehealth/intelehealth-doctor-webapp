@@ -13,6 +13,8 @@ import { doctorDetails, visitTypes } from 'src/config/constant';
 import { ApiResponseModel, EncounterProviderModel, MessageModel, RecordingResponse } from 'src/app/model/model';
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
+import { QueueService } from 'src/app/services/queue.service';
+import { Observable } from 'rxjs';
 
 @Component({
   selector: 'app-video-call',
@@ -82,6 +84,12 @@ export class VideoCallComponent implements OnInit, OnDestroy {
   // Connection quality state
   public localConnectionQuality: ConnectionQuality | null = null;
 
+  // QMS call status: whether a status was sent for this call, whether the end was sent,
+  // and a chain so the updates reach QMS in order (connecting -> connected -> ended)
+  private qmsCallStarted = false;
+  private qmsCallEnded = false;
+  private qmsCallChain: Promise<unknown> = Promise.resolve();
+
   constructor(
     @Inject(MAT_DIALOG_DATA) public data,
     private dialogRef: MatDialogRef<VideoCallComponent>,
@@ -92,7 +100,8 @@ export class VideoCallComponent implements OnInit, OnDestroy {
     private webrtcSvc: WebrtcService,
     private appConfigService: AppConfigService,
     private analytics: AnalyticsService,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private queueService: QueueService
   ) { }
 
   async ngOnInit() {
@@ -282,6 +291,33 @@ export class VideoCallComponent implements OnInit, OnDestroy {
     setTimeout(() => this.connecting = false);
     this.callStartedAt = moment();
     this.socketSvc.emitEvent('call-connected', this.incomingData);
+    this.notifyQueue(() => this.queueService.markCallConnected(this.data?.visitId));
+  }
+
+  /**
+  * Send a call status update to QMS. Skipped when QMS is disabled (checked in QueueService).
+  * Updates are chained so they reach QMS in order; failures are swallowed and never affect the call.
+  * @param {() => Observable<boolean>} update - The QueueService call to make
+  * @return {void}
+  */
+  private notifyQueue(update: () => Observable<boolean>): void {
+    if (!this.queueService.isQmsEnabled || !this.data?.visitId) return;
+    this.qmsCallStarted = true;
+    this.qmsCallChain = this.qmsCallChain
+      .then(() => update().toPromise())
+      .catch(() => undefined);
+  }
+
+  /**
+  * Tell QMS the call ended, once per call: CALL_COMPLETED if it connected,
+  * otherwise QMS moves it back to ASSIGNED
+  * @return {void}
+  */
+  private notifyQueueCallEnded(): void {
+    if (!this.qmsCallStarted || this.qmsCallEnded) return;
+    this.qmsCallEnded = true;
+    const reason = this.callStartedAt ? 'CALL_ENDED' : this.endCall ? 'CANCELLED_BY_DOCTOR' : 'CALL_NOT_CONNECTED';
+    this.notifyQueue(() => this.queueService.markCallDisconnected(this.data?.visitId, reason));
   }
 
   /**
@@ -319,6 +355,8 @@ export class VideoCallComponent implements OnInit, OnDestroy {
       autoJoin: environment.isTurnServer ? 'true' : 'false'
     };
     this.analytics.logEvent('on-call-connect', 'engagement', 'call_button', 1,  this.buildAnalyticsEventPayload());
+    // Doctor is calling the patient
+    this.notifyQueue(() => this.queueService.markCallConnecting(this.data?.visitId));
 
     this.socketSvc.emitEvent("call", this.socketSvc.incomingCallData);
     this.socketSvc.emitHwEvent("call", {
@@ -368,6 +406,7 @@ export class VideoCallComponent implements OnInit, OnDestroy {
 
     this.socketSvc.emitEvent('call-connected', this.incomingData);
     this.analytics.logEvent('call-connected', 'engagement', 'call_button', 1,  this.buildAnalyticsEventPayload());
+    this.notifyQueue(() => this.queueService.markCallConnected(this.data?.visitId));
     if(this.callType === 'video' && this.isVideoRecordingEnabled) {
       await this.webrtcSvc.startRecording({
         doctorName: this.doctorName,
@@ -734,6 +773,7 @@ export class VideoCallComponent implements OnInit, OnDestroy {
       }
     }, 0);
     this.webrtcSvc.token = '';
+    this.notifyQueueCallEnded();
     this.cleanupVideoElement('localVideo');
     this.cleanupVideoElement('remoteVideo');
     this.webrtcSvc.handleDisconnect();
@@ -905,6 +945,8 @@ export class VideoCallComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.socketSvc.incoming = false;
     clearInterval(this.changeDetForDuration);
+    // In case the dialog closed without going through endCallInRoom
+    this.notifyQueueCallEnded();
     
     // Clean up reconnection subscriptions
     this.reconnectionSubscriptions.forEach(sub => sub.unsubscribe());
