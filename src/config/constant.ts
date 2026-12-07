@@ -240,8 +240,11 @@ export const PICK_FORMATS = {
 };
 
 /** Mobilab: testing facilities for the doctor's Test section ("<Facility>:<Test>" obs). */
+/** The testing facility whose tests come from (and are booked with) the Mobilab catalog. */
+export const MOBILAB_FACILITY = 'Mobilab Device';
+
 export const TESTING_FACILITIES = [
-    'Mobilab Device',
+    MOBILAB_FACILITY,
     'Primary Health Centre (PHC)',
     'Community Health Centre (CHC)',
     'District Hospital',

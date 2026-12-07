@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { EMPTY, Observable, forkJoin, of, throwError } from 'rxjs';
 import { catchError, expand, map, reduce, shareReplay, switchMap } from 'rxjs/operators';
-import { conceptIds, TESTING_FACILITIES } from 'src/config/constant';
+import { conceptIds, MOBILAB_FACILITY, TESTING_FACILITIES } from 'src/config/constant';
 import { environment } from 'src/environments/environment';
 import { CoreService } from './core/core.service';
 
@@ -155,8 +155,9 @@ export class MobilabService {
   }
 
   /**
-  * Tests the doctor picked from the Mobilab Test dropdown: saved Test obs of the form
-  * "<Testing Facility>:<Test>" (any facility from the Testing Facility list).
+  * Tests the doctor picked from the Mobilab catalog: saved Test obs of the form
+  * "Mobilab Device:<Test>". Tests for the other facilities come from the standard test list and
+  * are not booked with Mobilab.
   * @param {MobilabTestObs[]} tests - Saved Test obs
   * @return {{ facility: string; name: string; obs: MobilabTestObs }[]}
   */
@@ -166,7 +167,7 @@ export class MobilabService {
       const value = `${t?.value ?? ''}`;
       const facility = TESTING_FACILITIES.find(f => value.startsWith(`${f}:`));
       const name = facility ? value.slice(facility.length + 1).trim() : '';
-      if (facility && name) { out.push({ facility, name, obs: t }); }
+      if (facility === MOBILAB_FACILITY && name) { out.push({ facility, name, obs: t }); }
     });
     return out;
   }

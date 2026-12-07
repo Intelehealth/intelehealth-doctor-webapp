@@ -1,4 +1,5 @@
 import { Component, Input } from '@angular/core';
+import { CoreService } from 'src/app/services/core/core.service';
 import { CBAC_HIGH_RISK_THRESHOLD, NcdEligibilityStatus, NcdScreening } from './ncd-screening.model';
 
 /**
@@ -20,6 +21,15 @@ export class NcdScreeningComponent {
   expanded = true;
   questionsExpanded = false;
   cbacExpanded = false;
+  photosExpanded = true;
+
+  constructor(private coreService: CoreService) { }
+
+  previewPhotos(index: number): void {
+    const source = (this.data?.medicinePhotos || []).map(p => ({ src: p.src }));
+    if (!source.length) { return; }
+    this.coreService.openImagesPreviewModal({ startIndex: index, source }).subscribe();
+  }
 
   statusLabel(status: NcdEligibilityStatus): string {
     if (status === 'eligible') { return 'Eligible'; }

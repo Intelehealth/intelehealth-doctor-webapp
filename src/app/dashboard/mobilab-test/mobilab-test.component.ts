@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChange
 import { forkJoin, Observable, of } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { ToastrService } from 'ngx-toastr';
-import { conceptIds, TESTING_FACILITIES } from 'src/config/constant';
+import { conceptIds, MOBILAB_FACILITY, TESTING_FACILITIES } from 'src/config/constant';
 import { EncounterService } from 'src/app/services/encounter.service';
 import { DiagnosisService } from 'src/app/services/diagnosis.service';
 import { MobilabService } from 'src/app/services/mobilab.service';
@@ -24,8 +24,9 @@ const OTHER_FACILITY = 'Other';
 
 /**
  * Mobilab "Test" section (replaces Investigations when the Mobilab feature is on): pick a testing
- * facility and its tests (from the Mobilab catalog), review them per facility, then Save. Each
- * test is one Test obs "<Facility>:<Test>" on the visit note encounter.
+ * facility and its tests, review them per facility, then Save. "Mobilab Device" lists the Mobilab
+ * catalog; every other facility lists the standard test list (Investigations concept answers).
+ * Each test is one Test obs "<Facility>:<Test>" on the visit note encounter.
  */
 @Component({
   selector: 'app-mobilab-test',
@@ -45,9 +46,14 @@ export class MobilabTestComponent implements OnInit, OnChanges {
 
   readonly facilities = TESTING_FACILITIES;
   testNames: string[] = [];
-  /** Dropdown label per test name: "Full name (SHORT)". */
+  /** Dropdown label per Mobilab test name: "Full name (SHORT)". */
   testLabels: { [name: string]: string } = {};
-  loadingTests = true;
+  loadingTests = false;
+
+  private mobilabTestNames: string[] = [];
+  private standardTestNames: string[] = [];
+  private mobilabLoading = true;
+  private standardLoading = true;
 
   /** Lets the doctor search the dropdown by full name or short name. */
   searchTest = (term: string, name: string): boolean =>
@@ -70,13 +76,37 @@ export class MobilabTestComponent implements OnInit, OnChanges {
 
   ngOnInit(): void {
     this.mobilabService.getLabTests().subscribe(tests => {
-      this.testNames = tests.map(t => t.name);
+      this.mobilabTestNames = tests.map(t => t.name);
       tests.forEach(t => {
         const code = (t.code || '').trim();
         this.testLabels[t.name] = code && code.toLowerCase() !== t.name.toLowerCase() ? `${t.name} (${code})` : t.name;
       });
-      this.loadingTests = false;
+      this.mobilabLoading = false;
+      this.syncTestNames();
     });
+    this.diagnosisService.concept(conceptIds.conceptInvestigationsTest).subscribe({
+      next: (res: any) => {
+        this.standardTestNames = Array.from(new Set<string>((res?.answers || []).map((a: any) => a?.display).filter(Boolean)));
+        this.standardLoading = false;
+        this.syncTestNames();
+      },
+      error: () => {
+        this.standardLoading = false;
+        this.syncTestNames();
+      }
+    });
+  }
+
+  /** Point the Test dropdown at the selected facility's list: Mobilab catalog or the standard tests. */
+  private syncTestNames(): void {
+    if (!this.selectedFacility) {
+      this.testNames = [];
+      this.loadingTests = false;
+      return;
+    }
+    const isMobilab = this.selectedFacility === MOBILAB_FACILITY;
+    this.testNames = isMobilab ? this.mobilabTestNames : this.standardTestNames;
+    this.loadingTests = isMobilab ? this.mobilabLoading : this.standardLoading;
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -95,6 +125,7 @@ export class MobilabTestComponent implements OnInit, OnChanges {
 
   onFacilityChange(facility: string | null): void {
     this.selectedFacility = facility;
+    this.syncTestNames();
     this.syncSelectedTests();
   }
 
@@ -157,6 +188,7 @@ export class MobilabTestComponent implements OnInit, OnChanges {
     this.rows = this.clone(this.savedRows);
     this.deleteQueue = [];
     this.selectedFacility = null;
+    this.syncTestNames();
     this.syncSelectedTests();
     this.dirty = false;
   }
@@ -184,6 +216,7 @@ export class MobilabTestComponent implements OnInit, OnChanges {
         this.dirty = false;
         this.saving = false;
         this.selectedFacility = null;
+        this.syncTestNames();
         this.syncSelectedTests();
         this.testsChange.emit(this.toObs(this.rows));
         this.toastr.success('Tests saved successfully', 'Saved');
