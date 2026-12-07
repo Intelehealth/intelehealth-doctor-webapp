@@ -23,7 +23,7 @@
           </label>
         </div>
 
-        <textarea *ngIf="answers[q.key] === 'other'" class="form-control mt-2" rows="2" maxlength="1000"
+        <textarea *ngIf="answers[q.key] === OTHER" class="form-control mt-2" rows="2" [maxlength]="otherMaxLength"
           [(ngModel)]="otherText[q.key]"
           [attr.data-test-id]="'feedbackOther_' + q.key"
           [placeholder]="'Please specify (required)' | translate"></textarea>

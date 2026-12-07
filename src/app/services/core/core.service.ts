@@ -214,13 +214,13 @@ export class CoreService {
    * prescription is first shared and before the success modal. Emits when the doctor submits or
    * cancels (true = saved, false = skipped). On other servers it emits straight away without opening.
    * @param {DoctorIntakeFeedbackDialogData} data - Visit, patient and doctor uuids
-   * @return {Observable<any>} - Emits when the doctor may continue
+   * @return {Observable<boolean>} - Emits when the doctor may continue
    */
-  openDoctorIntakeFeedbackModal(data: DoctorIntakeFeedbackDialogData): Observable<any> {
+  openDoctorIntakeFeedbackModal(data: DoctorIntakeFeedbackDialogData): Observable<boolean | undefined> {
     if (!environment.isTurnServer) {
       return of(true);
     }
-    const dialogRef = this.dialog.open(DoctorIntakeFeedbackComponent, {
+    const dialogRef = this.dialog.open<DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData, boolean>(DoctorIntakeFeedbackComponent, {
       panelClass: "modal-md",
       width: "720px",
       maxWidth: "92vw",
