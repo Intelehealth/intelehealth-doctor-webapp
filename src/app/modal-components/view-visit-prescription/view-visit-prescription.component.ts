@@ -37,6 +37,8 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   showOpenMrsIdLabel = false;
   showTmhCaseNumberLabel = false;
   baseUrl: string = environment.baseURL;
+  // Turn: always show the OpenMRS ID under the patient name (Turn patients have no TMH Case Number).
+  isTurnServer: boolean = !!environment.isTurnServer;
   visitStatus: string;
   providerName: string;
   hwPhoneNo: string;

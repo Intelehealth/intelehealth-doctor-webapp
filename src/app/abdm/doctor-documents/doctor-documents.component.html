@@ -1,4 +1,4 @@
-<ng-container *ngIf="abdmService.isEnabled">
+<ng-container *ngIf="isVisible">
 
   <!-- v1: expansion panel inside the doctor-note <mat-accordion> -->
   <mat-expansion-panel *ngIf="layout === 'panel'" [expanded]="true" #docPanel hideToggle class="bg-gray"
