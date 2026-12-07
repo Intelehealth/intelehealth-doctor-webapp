@@ -18,7 +18,8 @@ export interface DoctorIntakeFeedbackPayload {
 }
 
 /**
- * Turn: doctor's intake-satisfaction feedback, saved in the mindmap DB.
+ * Turn: doctor's intake-satisfaction feedback. The portal API saves it as an OpenMRS obs on the
+ * visit's Visit Complete encounter.
  */
 @Injectable({
   providedIn: 'root'
@@ -28,11 +29,7 @@ export class DoctorFeedbackService {
 
   constructor(private http: HttpClient) { }
 
-  save(payload: DoctorIntakeFeedbackPayload): Observable<any> {
+  save(payload: DoctorIntakeFeedbackPayload): Observable<unknown> {
     return this.http.post(this.baseUrl, payload);
-  }
-
-  getByVisit(visitUuid: string): Observable<any> {
-    return this.http.get(`${this.baseUrl}/visit/${visitUuid}`);
   }
 }
