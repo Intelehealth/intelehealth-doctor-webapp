@@ -243,6 +243,13 @@ export const PICK_FORMATS = {
 /** The testing facility whose tests come from (and are booked with) the Mobilab catalog. */
 export const MOBILAB_FACILITY = 'Mobilab Device';
 
+/**
+ * Mobilab books urine tests only as a full panel ("Urine must be booked as a full panel"), so the
+ * urine tests are ticked all-or-none in the dropdown. A Test obs saved under this name (one entry
+ * for the whole panel) also books every urine test code.
+ */
+export const MOBILAB_URINE_PANEL = 'Urine Routine Examination';
+
 export const TESTING_FACILITIES = [
     MOBILAB_FACILITY,
     'Primary Health Centre (PHC)',
@@ -273,6 +280,9 @@ export const conceptIds = {
   conceptReferralConsent: '11c16a5b-d4df-4274-abf1-d02e91d308f1',
   conceptBpSystolic: '5085AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
   conceptBpDiastolic: '5086AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  conceptHeight: '5090AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  conceptWeight: '5089AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  conceptSpo2: '5092AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
   conceptNcdConsent: 'cff4c05f-6ec3-48b2-a6b7-e1b6137679f5',
   conceptNcdEligibility: 'd4d9427f-2699-4c16-92c7-544822b6e014',
   conceptCbacQuestionnaire: 'a710ee70-870f-49e0-8da1-27d4b7de5552',

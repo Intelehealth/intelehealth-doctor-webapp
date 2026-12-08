@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, filter, finalize, switchMap, tap } from 'rxjs/operators';
 import { doctorDetails, visitTypes } from 'src/config/constant';
+import { isNcdEligible } from '../../ncd-screening/ncd-screening.model';
 import { AbdmService } from 'src/app/abdm/abdm.service';
 import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 import { environment } from 'src/environments/environment';
@@ -362,7 +363,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.followUpTimeSlots = this.v2Service.getFollowUpTimeSlots();
     // The Referral Consent step only applies to the referring (non-NAMCO) doctor.
     this.namcoReferralEnabled = !!this.appConfigService?.namco_referral_section && !isNamcoDoctor(this.provider);
-    this.mobilabEnabled = !!this.appConfigService?.mobilab_section;
+    this.updateMobilabEnabled();
     this.familyHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.family_history_notes;
     this.pastMedicalHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.past_medical_history_notes;
   }
@@ -377,6 +378,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     if (changes['visit'] && this.visit) {
       this.loadPatientInteraction();
       this.hwPhoneNo = this.v2Service.getHwPhoneNo(this.visit);
+      this.updateMobilabEnabled();
     }
     // Once per visit: starting the visit note reloads the visit, which must not request the AI diagnosis twice.
     if ((changes['visit'] || changes['patientInfo']) && this.visit && this.patientInfo
@@ -384,6 +386,11 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       this.aiDiagnosisVisitUuid = this.visit.uuid;
       this.loadInteractionNote();
     }
+  }
+
+  /** Mobilab Test section instead of Investigations: Mobilab is on and the patient is NCD eligible (Diabetes / Hypertension). */
+  private updateMobilabEnabled(): void {
+    this.mobilabEnabled = !!this.appConfigService?.mobilab_section && isNcdEligible((this.visit?.encounters || []) as any);
   }
 
   private loadDraft(): void {

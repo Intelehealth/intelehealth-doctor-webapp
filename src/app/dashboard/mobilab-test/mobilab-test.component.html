@@ -4,8 +4,9 @@
     <div class="mbt-field">
       <label class="mbt-label">{{ 'Testing Facility' | translate }}</label>
       <div class="mbt-select-wrap">
-        <ng-select class="mbt-select" [items]="facilities" [ngModel]="selectedFacility" (ngModelChange)="onFacilityChange($event)" [clearable]="false"
-          [searchable]="true" placeholder="{{ 'Select testing facility' | translate }}" data-test-id="selectTestingFacility">
+        <ng-select class="mbt-select" [items]="facilityOptions" bindLabel="name" bindValue="name" [ngModel]="selectedFacility" (ngModelChange)="onFacilityChange($event)" [clearable]="false"
+          [searchable]="true" [addTag]="addCustomFacility" addTagText="{{ 'Add facility' | translate }}"
+          placeholder="{{ 'Select testing facility' | translate }}" data-test-id="selectTestingFacility">
         </ng-select>
       </div>
     </div>
@@ -13,9 +14,12 @@
     <div class="mbt-field">
       <label class="mbt-label">{{ 'Test' | translate }}</label>
       <div class="mbt-select-wrap">
-        <ng-select class="mbt-select" [items]="testNames" [multiple]="true" [closeOnSelect]="false"
+        <ng-select class="mbt-select" [items]="testOptions" bindLabel="label" bindValue="name"
+          groupBy="group" [selectableGroup]="true" [selectableGroupAsModel]="false"
+          [multiple]="true" [closeOnSelect]="false"
           [clearable]="false" [searchable]="true" [loading]="loadingTests" [disabled]="!selectedFacility"
           [ngModel]="selectedTests" (ngModelChange)="onTestsChange($event)" [searchFn]="searchTest"
+          [addTag]="allowCustomTest ? addCustomTest : false" addTagText="{{ 'Add test' | translate }}"
           placeholder="{{ (selectedFacility ? 'Select test' : 'Select testing facility first') | translate }}"
           notFoundText="{{ 'No tests found' | translate }}" data-test-id="selectTest">
           <ng-template ng-multi-label-tmp let-items="items">
@@ -25,7 +29,15 @@
             <span class="mbt-check" [class.mbt-check-on]="item$.selected">
               <mat-icon *ngIf="item$.selected">check</mat-icon>
             </span>
-            {{ testLabels[item] || item }}
+            {{ item.label }}
+          </ng-template>
+          <!-- Profile heading: clicking it ticks every test of the group -->
+          <ng-template ng-optgroup-tmp let-item="item" let-item$="item$">
+            <span class="mbt-check" [class.mbt-check-on]="item$.selected">
+              <mat-icon *ngIf="item$.selected">check</mat-icon>
+            </span>
+            <span class="mbt-group-label">{{ item.group }}</span>
+            <span class="mbt-group-hint" *ngIf="isAllOrNoneGroup(item.group)">{{ 'Booked together' | translate }}</span>
           </ng-template>
         </ng-select>
       </div>

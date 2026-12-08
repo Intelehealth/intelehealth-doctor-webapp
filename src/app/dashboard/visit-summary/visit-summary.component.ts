@@ -38,7 +38,7 @@ import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper
 import { ApiResponseModel, DataItemModel, DiagnosisModel, DiagnosticModel, DocImagesModel, EncounterModel, EncounterProviderModel, MedicineModel, ObsApiResponseModel, ObsModel, PatientHistoryModel, PatientIdentifierModel, PatientModel, PatientVisitSection, PatientVisitSummaryConfigModel, PersonAttributeModel, ProviderAttributeModel, ProviderModel, RecentVisitsApiResponseModel, ReferralModel, SpecializationModel, TestModel, VisitAttributeModel, VisitModel, VitalModel, DiagnosticUnit, DiagnosticName, DropdownItemModel, StandardMedicineModel } from 'src/app/model/model';
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { checkIsEnabled, VISIT_SECTIONS } from 'src/app/utils/visit-sections';
-import { NcdScreening, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
+import { isNcdEligible, NcdScreening, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
 import { NgSelectComponent } from '@ng-select/ng-select';
 import { NgxRolesService } from 'ngx-permissions';
 // import diagnostics from '../../core/data/diagnostics';
@@ -84,6 +84,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   clinicName: string;
   vitalObs: ObsModel[] = [];
   ncdScreening: NcdScreening | null = null;
+  /** Mobilab Test section instead of Investigations: Mobilab is on and the patient is NCD eligible (Diabetes / Hypertension). */
+  mobilabTestEnabled = false;
   bpReadings: { label: string; value: string }[] = [];
   cheifComplaints: string[] = [];
   checkUpReasonData: PatientHistoryModel[] = [];
@@ -871,6 +873,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             this.getVisitProvider(visit.encounters);
             this.getVitalObs(visit.encounters);
             this.ncdScreening = this.appConfigService.ncd_section ? parseNcdScreening(visit.encounters) : null;
+            this.mobilabTestEnabled = !!this.appConfigService?.mobilab_section && isNcdEligible(visit.encounters);
             this.bpReadings = this.getBpReadings();
             this.getCheckUpReason(visit.encounters);
             this.getPhysicalExamination(visit.encounters);
@@ -3030,7 +3033,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
           const isRapidCompletion = this.hasAILLMEnabled && !this.hasFollowUp && !isFollowUpVisit && consultationDuration !== null && consultationDuration < 60; // less than 1 minute
           //Open Share Prescription Confirmation Modal
           const namcoReferral = this.getConfirmedNamcoReferral();
-          const mobilab$ = this.appConfigService?.mobilab_section
+          const mobilab$ = this.mobilabTestEnabled
             ? this.mobilabService.confirmAndBook(this.visit, this.tests)
             : of({ proceed: true, tests: this.tests });
           mobilab$.subscribe(({ proceed, tests }) => {

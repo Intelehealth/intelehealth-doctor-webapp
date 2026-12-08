@@ -102,6 +102,16 @@ export function parseNcdScreening(encounters: EncounterModel[] = [], baseURL: st
   };
 }
 
+/**
+ * The visit's NCD screening found the patient eligible for Diabetes or Hypertension. The Mobilab
+ * Test section is only for these patients; everyone else gets the Investigations section.
+ * @param {EncounterModel[]} encounters - Visit encounters
+ * @return {boolean} - false when there is no NCD screening, no outcome, or neither condition
+ */
+export function isNcdEligible(encounters: EncounterModel[] = []): boolean {
+  return (parseNcdScreening(encounters)?.conditionChecks || []).some(c => c.status === 'eligible');
+}
+
 /** Physical Examination image obs of the NCD encounter; the caption is the comment after its "…:" label. */
 function buildMedicinePhotos(obs: ObsModel[], baseURL: string): NcdPhoto[] {
   return obs
