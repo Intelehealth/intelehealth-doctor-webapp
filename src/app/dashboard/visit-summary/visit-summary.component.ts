@@ -3099,25 +3099,11 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                                   attributeType: '1e02db7e-e117-4b16-9a1e-6e583c3994da', /** Visit Attribute Type for Prescription Link */
                                   value: `/i/${link}`,
                                 }).subscribe();
-                              this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                                if (result === 'view') {
-                                  // Open visit summary modal here....
-                                  this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                                } else if (result === 'dashboard') {
-                                  this.router.navigate(['/dashboard']);
-                                }
-                              });
+                              this.showShareSuccessFlow();
                             },
                             error: (err) => {
                             this.coreService.showToast("error",err.message,"Error","error-share-prescription-toast");
-                              this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                                if (result === 'view') {
-                                  // Open visit summary modal here....
-                                  this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                                } else if (result === 'dashboard') {
-                                  this.router.navigate(['/dashboard']);
-                                }
-                              });
+                              this.showShareSuccessFlow();
                             }
                           });
                         });
@@ -3329,23 +3315,11 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                     attributeType: '1e02db7e-e117-4b16-9a1e-6e583c3994da', /** Visit Attribute Type for Prescription Link */
                     value: `/i/${link}`,
                   }).subscribe();
-                this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                  if (result === 'view') {
-                    this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                  } else if (result === 'dashboard') {
-                    this.router.navigate(['/dashboard']);
-                  }
-                });
+                this.showShareSuccessFlow();
               },
               error: (err) => {
                 this.coreService.showToast("error", err.message, "Error", "error-share-prescription-toast");
-                this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                  if (result === 'view') {
-                    this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                  } else if (result === 'dashboard') {
-                    this.router.navigate(['/dashboard']);
-                  }
-                });
+                this.showShareSuccessFlow();
               }
             });
           });
@@ -3483,6 +3457,27 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
       patientUuid: this.patient?.uuid,
       patientOpenMrsId: this.getPatientIdentifier("OpenMRS ID"),
       doctorUuid: this.provider?.uuid
+    });
+  }
+
+  /**
+  * After a prescription is first shared: on Turn (IS_TURN_SERVER) the optional doctor
+  * intake-satisfaction feedback opens first, then the share success modal. Elsewhere the
+  * success modal opens straight away. Handles the success modal's View / Dashboard choice.
+  */
+  private showShareSuccessFlow(): void {
+    this.coreService.openDoctorIntakeFeedbackModal({
+      visitUuid: this.visit.uuid,
+      patientUuid: this.visit.patient.uuid,
+      doctorUuid: this.provider?.uuid,
+    }).pipe(
+      switchMap(() => this.coreService.openSharePrescriptionSuccessModal())
+    ).subscribe((result: string | boolean) => {
+      if (result === 'view') {
+        this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
+      } else if (result === 'dashboard') {
+        this.router.navigate(['/dashboard']);
+      }
     });
   }
 

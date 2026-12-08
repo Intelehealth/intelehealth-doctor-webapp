@@ -5,6 +5,7 @@ import { finalize } from 'rxjs/operators';
 import { AbdmService } from '../abdm.service';
 import { ABDM_DOCTOR_DOCUMENT } from '../abdm.constants';
 import { AbdmDoctorDocument } from '../abdm.models';
+import { environment } from 'src/environments/environment';
 
 /**
  * Doctor's additional documents (PDFs) for a visit, shared with ABDM as the "Health Document" HI type.
@@ -39,12 +40,17 @@ export class AbdmDoctorDocumentsComponent implements OnChanges {
     private translateService: TranslateService
   ) { }
 
+  /** Shown when ABDM is on (abha_section), except on Turn (IS_TURN_SERVER), where it is hidden. */
+  get isVisible(): boolean {
+    return this.abdmService.isEnabled && !environment.isTurnServer;
+  }
+
   get canEdit(): boolean {
     return !this.readonly && !!this.encounterUuid && !!this.patientUuid;
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ((changes.patientUuid || changes.visitUuid) && this.abdmService.isEnabled) {
+    if ((changes.patientUuid || changes.visitUuid) && this.isVisible) {
       this.loadDocuments();
     }
   }
