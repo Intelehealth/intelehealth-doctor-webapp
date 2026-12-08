@@ -1,3 +1,4 @@
+import { MobilabService } from 'src/app/services/mobilab.service';
 import { Component, OnDestroy, OnInit, ViewChild, AfterViewInit, ElementRef, ViewContainerRef, SimpleChanges } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageTitleService } from 'src/app/core/page-title/page-title.service';
@@ -21,7 +22,7 @@ import { MatAccordion } from '@angular/material/expansion';
 import medicines from '../../core/data/medicines';
 import doses from '../../core/data/dose';
 import { BehaviorSubject, forkJoin, interval, Observable, of, Subject, Subscription } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { MatTableDataSource } from '@angular/material/table';
 import { DateAdapter, MAT_DATE_FORMATS, NativeDateAdapter } from '@angular/material/core';
 import { formatDate } from '@angular/common';
@@ -37,6 +38,7 @@ import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper
 import { ApiResponseModel, DataItemModel, DiagnosisModel, DiagnosticModel, DocImagesModel, EncounterModel, EncounterProviderModel, MedicineModel, ObsApiResponseModel, ObsModel, PatientHistoryModel, PatientIdentifierModel, PatientModel, PatientVisitSection, PatientVisitSummaryConfigModel, PersonAttributeModel, ProviderAttributeModel, ProviderModel, RecentVisitsApiResponseModel, ReferralModel, SpecializationModel, TestModel, VisitAttributeModel, VisitModel, VitalModel, DiagnosticUnit, DiagnosticName, DropdownItemModel, StandardMedicineModel } from 'src/app/model/model';
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { checkIsEnabled, VISIT_SECTIONS } from 'src/app/utils/visit-sections';
+import { NcdScreening, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
 import { NgSelectComponent } from '@ng-select/ng-select';
 import { NgxRolesService } from 'ngx-permissions';
 // import diagnostics from '../../core/data/diagnostics';
@@ -48,6 +50,8 @@ import instructionRemarks from 'src/app/core/data/instructionRemarks';
 import { keepOnlyPairedEvents } from 'src/app/utils/paired-events';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 import { QueueGateResult, QueueService } from 'src/app/services/queue.service';
+import { AbdmService } from 'src/app/abdm/abdm.service';
+import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 
 class PickDateAdapter extends NativeDateAdapter {
   format(date: Date, displayFormat: Object): string {
@@ -79,6 +83,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   hwPhoneNo: string;
   clinicName: string;
   vitalObs: ObsModel[] = [];
+  ncdScreening: NcdScreening | null = null;
+  bpReadings: { label: string; value: string }[] = [];
   cheifComplaints: string[] = [];
   checkUpReasonData: PatientHistoryModel[] = [];
   physicalExaminationData: PatientHistoryModel[] = [];
@@ -513,7 +519,9 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     private webrtcSvc: WebrtcService,
     private providerService: ProviderService,
     private insight: InsightService,
-    private queueService: QueueService) {
+    private queueService: QueueService,
+    private abdmService: AbdmService,
+    private mobilabService: MobilabService) {
     Object.keys(this.appConfigService.patient_registration).forEach(obj => {
       this.patientRegFields.push(...this.appConfigService.patient_registration[obj].filter((e: { is_enabled: any; }) => e.is_enabled).map((e: { name: any; }) => e.name));
     });
@@ -803,10 +811,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             // expand identifiers (isTurnServer flag / build), so the header shows NA.
             this.clinicName = visit.location?.display || '';
 
-            if (this.appConfigService.abha_section) {
-              // check if abha number / abha address exists for this patient
-              this.getAbhaDetails(patient)
-            }
+            // ABDM: resolve abha number / abha address for this patient
+            this.abdmService.resolveAbhaDetails(this.patient, visit.attributes);
             // check if visit note exists for this visit
             // this.visitNotePresent = this.visitSummaryService.checkIfEncounterExists(visit.encounters, visitTypes.VISIT_NOTE);
 
@@ -864,6 +870,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             this.getAppointment(visit.uuid);
             this.getVisitProvider(visit.encounters);
             this.getVitalObs(visit.encounters);
+            this.ncdScreening = this.appConfigService.ncd_section ? parseNcdScreening(visit.encounters) : null;
+            this.bpReadings = this.getBpReadings();
             this.getCheckUpReason(visit.encounters);
             this.getPhysicalExamination(visit.encounters);
             this.getEyeImages(visit);
@@ -947,6 +955,37 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   * @param {EncounterModel[]} encounters - Array of encounters
   * @return {void}
   */
+  /**
+  * Whether a configured vital is listed: BP Systolic / Diastolic are left out while the NCD
+  * Blood Pressure readings show them.
+  */
+  showVitalInList(v: { uuid: string }): boolean {
+    return !(this.bpReadings.length && [conceptIds.conceptBpSystolic, conceptIds.conceptBpDiastolic].includes(v?.uuid));
+  }
+
+  /**
+  * NCD: BP Reading 1..3 + Final Reading. The SBP/DBP obs on the Vitals encounter carry the reading
+  * number in their comment ("1", "2", "3"); the highest number is the final reading.
+  * Empty for a normal single-reading visit (no comment) or when the NCD feature is off.
+  */
+  getBpReadings(): { label: string; value: string }[] {
+    if (!this.appConfigService.ncd_section) { return []; }
+    const readings: { [n: number]: { sbp?: any; dbp?: any } } = {};
+    this.vitalObs.forEach((o: ObsModel) => {
+      const n = Number(o.comment);
+      if (!n) { return; }
+      if (o.concept?.uuid === conceptIds.conceptBpSystolic) { readings[n] = { ...readings[n], sbp: o.value }; }
+      if (o.concept?.uuid === conceptIds.conceptBpDiastolic) { readings[n] = { ...readings[n], dbp: o.value }; }
+    });
+    const numbers = Object.keys(readings).map(Number);
+    if (!numbers.length) { return []; }
+    const bp = (n: number) => readings[n] ? `${readings[n].sbp ?? '-'}/${readings[n].dbp ?? '-'} mmHg` : 'Not taken';
+    return [
+      ...[1, 2, 3].map(n => ({ label: `BP Reading ${n}`, value: bp(n) })),
+      { label: 'Final Reading', value: bp(Math.max(...numbers)) }
+    ];
+  }
+
   getVitalObs(encounters: EncounterModel[]): void {
     encounters.forEach((enc: EncounterModel) => {
       if (enc.encounterType.display === visitTypes.VITALS) {
@@ -2988,11 +3027,23 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             ? (new Date().getTime() - this.consultationStartTime.getTime()) / 1000 // duration in seconds
             : null;
           const isFollowUpVisit = this.visit?.demarcation === visitTypes.FOLLOW_UP;
-
           const isRapidCompletion = this.hasAILLMEnabled && !this.hasFollowUp && !isFollowUpVisit && consultationDuration !== null && consultationDuration < 60; // less than 1 minute
           //Open Share Prescription Confirmation Modal
           const namcoReferral = this.getConfirmedNamcoReferral();
-          this.coreService.openSharePrescriptionConfirmModal({ isRapidCompletion, namcoReferral }).subscribe((res: boolean) => {
+          const mobilab$ = this.appConfigService?.mobilab_section
+            ? this.mobilabService.confirmAndBook(this.visit, this.tests)
+            : of({ proceed: true, tests: this.tests });
+          mobilab$.subscribe(({ proceed, tests }) => {
+          this.tests = tests;
+          if (!proceed) { return; }
+          // ABDM: let the doctor pick HI types first. Popup opens only if abha_section is on and the patient has
+          // ABHA number + ABHA address; otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
+          let abdmHiTypes: string[] = [];
+          this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(
+            filter((hiTypes) => hiTypes !== null), // doctor closed the ABDM popup -> abort share
+            tap((hiTypes) => abdmHiTypes = hiTypes),
+            switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ isRapidCompletion, namcoReferral }))
+          ).subscribe((res: boolean) => {
             if (res) {
               const completeVisit = () => {
                 if (this.isVisitNoteProvider) {
@@ -3033,9 +3084,8 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                           this.notifyHwForAvailablePrescription("","",followUpDate);
                           this.appointmentService.completeAppointment({ visitUuid: this.visit.uuid }).subscribe();
 
-                          // if (this.appConfigService.abha_section) {
-                          //   this.updateAbhaDetails(post.uuid);
-                          // }
+                          // ABDM: link this visit's care context with the selected HI types
+                          this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patient, encounterUuid: post.uuid, hiTypes: abdmHiTypes });
 
                           this.linkSvc.shortUrl(`/i/${this.visit.uuid}`).subscribe({
                             next: (linkSvcRes: ApiResponseModel) => {
@@ -3046,25 +3096,11 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                                   attributeType: '1e02db7e-e117-4b16-9a1e-6e583c3994da', /** Visit Attribute Type for Prescription Link */
                                   value: `/i/${link}`,
                                 }).subscribe();
-                              this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                                if (result === 'view') {
-                                  // Open visit summary modal here....
-                                  this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                                } else if (result === 'dashboard') {
-                                  this.router.navigate(['/dashboard']);
-                                }
-                              });
+                              this.showShareSuccessFlow();
                             },
                             error: (err) => {
                             this.coreService.showToast("error",err.message,"Error","error-share-prescription-toast");
-                              this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                                if (result === 'view') {
-                                  // Open visit summary modal here....
-                                  this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                                } else if (result === 'dashboard') {
-                                  this.router.navigate(['/dashboard']);
-                                }
-                              });
+                              this.showShareSuccessFlow();
                             }
                           });
                         });
@@ -3133,6 +3169,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                 }
               });
             }
+          });
           });
         },
         error: (error) => {
@@ -3262,9 +3299,9 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
             this.notifyHwForAvailablePrescription("", "", followUpDate);
             this.appointmentService.completeAppointment({ visitUuid: this.visit.uuid }).subscribe();
 
-            // if (this.appConfigService.abha_section) {
-            //   this.updateAbhaDetails(post.uuid);
-            // }
+            // ABDM linking is done only by the primary doctor in sharePrescription(). To enable it for
+            // specialists too, add abdmService.selectHiTypes(...) before the confirm modal and call:
+            // this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patient, encounterUuid: post.uuid, hiTypes });
 
             this.linkSvc.shortUrl(`/i/${this.visit.uuid}`).subscribe({
               next: (linkSvcRes: ApiResponseModel) => {
@@ -3275,23 +3312,11 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
                     attributeType: '1e02db7e-e117-4b16-9a1e-6e583c3994da', /** Visit Attribute Type for Prescription Link */
                     value: `/i/${link}`,
                   }).subscribe();
-                this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                  if (result === 'view') {
-                    this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                  } else if (result === 'dashboard') {
-                    this.router.navigate(['/dashboard']);
-                  }
-                });
+                this.showShareSuccessFlow();
               },
               error: (err) => {
                 this.coreService.showToast("error", err.message, "Error", "error-share-prescription-toast");
-                this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-                  if (result === 'view') {
-                    this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
-                  } else if (result === 'dashboard') {
-                    this.router.navigate(['/dashboard']);
-                  }
-                });
+                this.showShareSuccessFlow();
               }
             });
           });
@@ -3433,6 +3458,27 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   /**
+  * After a prescription is first shared: on Turn (IS_TURN_SERVER) the optional doctor
+  * intake-satisfaction feedback opens first, then the share success modal. Elsewhere the
+  * success modal opens straight away. Handles the success modal's View / Dashboard choice.
+  */
+  private showShareSuccessFlow(): void {
+    this.coreService.openDoctorIntakeFeedbackModal({
+      visitUuid: this.visit.uuid,
+      patientUuid: this.visit.patient.uuid,
+      doctorUuid: this.provider?.uuid,
+    }).pipe(
+      switchMap(() => this.coreService.openSharePrescriptionSuccessModal())
+    ).subscribe((result: string | boolean) => {
+      if (result === 'view') {
+        this.coreService.openVisitPrescriptionModal({ uuid: this.visit.uuid });
+      } else if (result === 'dashboard') {
+        this.router.navigate(['/dashboard']);
+      }
+    });
+  }
+
+  /**
   * Turn deployments only (environment.isTurnServer): ends the visit from the doctor side
   * once the prescription is shared (Sign & Submit). Called from notifyPrescriptionOnTurn's
   * onDone, i.e. after Turn has answered -- Turn saves the patient's held feedback (Patient
@@ -3490,42 +3536,24 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   /**
-   * Get Abha numner / Abha address from patient
+   * ABDM: visit data previewed in the HI-type selection popup
+   * @returns {AbdmCareContextData}
    */
-  getAbhaDetails(_patient: PatientModel): void {
-    this.patient.person.abhaNumber = _patient.identifiers.find((v) => v.identifierType?.display?.toLowerCase() === 'abha number')?.identifier
-    this.patient.person.abhaAddress = _patient.identifiers.find((v) => v.identifierType?.display?.toLowerCase() === 'abha address')?.identifier
-  }
-
-  updateAbhaDetails(encounterUUID: string): void {
-    let mobileNumber = this.getPersonAttributeValue('Telephone Number');
-    mobileNumber = mobileNumber != 'NA' ? mobileNumber : undefined
-    const abhaNumber = this.patient?.person?.abhaNumber?.replace(/-/g, '');
-    const abhaAddress = this.patient?.person?.abhaAddress ?? (abhaNumber ? `${abhaNumber}@sbx` : undefined);
-    if (abhaNumber || abhaAddress || mobileNumber) {
-      // Added call to generate linking token and add isABDMLink attribute 
-      this.visitService.postAttribute(this.visit.uuid,
-        {
-          attributeType: '8ac6b1c7-c781-494a-b4ef-fb7d7632874f', /** Visit Attribute Type for isABDMLinked */
-          value: false,
-        }).subscribe(() => {
-          const abhaNumber = this.patient?.person?.abhaNumber?.replace(/-/g, '');
-          const openMRSID = this.getPatientIdentifier("OpenMRS ID")
-          this.visitService.postVisitToABDM({
-            openMRSID: openMRSID,
-            mobileNumber: mobileNumber,
-            visitUUID: this.visit.uuid,
-            name: this.patient?.person?.display,
-            gender: this.patient?.person?.gender,
-            abhaNumber: abhaNumber,
-            abhaAddress: abhaAddress,
-            yearOfBirth: this?.patient?.person?.birthdate ? Number(this?.patient?.person?.birthdate?.substring(0, 4)) : null,
-            startDateTime: this.visit.startDatetime,
-            encounterUUID: encounterUUID,
-            personDisplay: this.patient?.person?.display
-          }).subscribe();
-        });
-    }
+  getAbdmCareContextData(): AbdmCareContextData {
+    return {
+      visit: this.visit,
+      patient: this.patient,
+      provider: this.provider,
+      vitals: this.vitalObs,
+      cheifComplaints: this.cheifComplaints,
+      diagnosis: this.existingDiagnosis,
+      medicines: [...(this.medicines ?? []), ...(this.standardMedicines ?? [])],
+      tests: this.tests,
+      advices: this.advices,
+      followUp: this.followUpForm?.value,
+      physicalExaminations: this.physicalExaminationData,
+      patientHistoryData: this.patientHistoryData
+    };
   }
 
   checkPatientRegField(fieldName: string): boolean {

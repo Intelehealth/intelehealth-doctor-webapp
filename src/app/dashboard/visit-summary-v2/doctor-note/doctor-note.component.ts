@@ -1,8 +1,10 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, finalize, switchMap, tap } from 'rxjs/operators';
-import { doctorDetails } from 'src/config/constant';
+import { debounceTime, distinctUntilChanged, filter, finalize, switchMap, tap } from 'rxjs/operators';
+import { doctorDetails, visitTypes } from 'src/config/constant';
+import { AbdmService } from 'src/app/abdm/abdm.service';
+import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 import { environment } from 'src/environments/environment';
 import { getCacheData, isFeaturePresent, isNamcoDoctor } from 'src/app/utils/utility-functions';
 import { FOLLOW_UP_TYPE_TELEMEDICINE, FOLLOW_UP_TYPES } from '../specialist-doctor-note/specialist-doctor-note.constants';
@@ -29,6 +31,7 @@ import {
   TIMING_OPTIONS
 } from './doctor-note.constants';
 import { NamcoReferralOutComponent } from '../namco-referral-out/namco-referral-out.component';
+import { MobilabService } from 'src/app/services/mobilab.service';
 
 type HistoryNoteKind = 'family' | 'pastMedical';
 
@@ -152,6 +155,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
 
   /** Referring (non-NAMCO) doctor with the NAMCO referral flow on — Referral section is app-namco-referral-out. */
   namcoReferralEnabled = false;
+  /** Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations. */
+  mobilabEnabled = false;
   private isReferringToNamco = false;
   @ViewChild(NamcoReferralOutComponent) private namcoReferral?: NamcoReferralOutComponent;
 
@@ -182,8 +187,13 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     private coreService: CoreService,
     private router: Router,
     private queueService: QueueService,
-    private appConfigService: AppConfigService
+    private appConfigService: AppConfigService,
+    private abdmService: AbdmService,
+    private mobilabService: MobilabService
   ) {}
+
+  /** HI types picked in the ABDM popup for the current share; sent when the visit is completed. */
+  private abdmHiTypes: string[] = [];
 
   private isAiSectionOn(key: string): boolean {
     return this.appConfigService?.ai_llm?.[key] === true;
@@ -352,6 +362,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.followUpTimeSlots = this.v2Service.getFollowUpTimeSlots();
     // The Referral Consent step only applies to the referring (non-NAMCO) doctor.
     this.namcoReferralEnabled = !!this.appConfigService?.namco_referral_section && !isNamcoDoctor(this.provider);
+    this.mobilabEnabled = !!this.appConfigService?.mobilab_section;
     this.familyHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.family_history_notes;
     this.pastMedicalHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.past_medical_history_notes;
   }
@@ -1045,13 +1056,28 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     }
     if (this.namcoReferral && !this.namcoReferral.validateForShare()) { return; }
     const namcoReferral = this.namcoReferral?.confirmedNamcoReferral || null;
-    this.coreService.openSharePrescriptionConfirmModal({ namcoReferral }).subscribe((confirmed: boolean) => {
-      if (!confirmed) { return; }
-      if (namcoReferral) {
-        this.referToNamco(namcoReferral);
-      } else {
-        this.completeVisitAndShare();
-      }
+    const mobilab$ = this.mobilabEnabled
+      ? this.mobilabService.confirmAndBook(this.visit, this.tests)
+      : of({ proceed: true, tests: this.tests });
+    mobilab$.subscribe(({ proceed, tests }) => {
+      this.tests = tests; // booked tests are now marked (and may have new obs uuids)
+      if (!proceed) { return; }
+      // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
+    // otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
+    this.abdmService.resolveAbhaDetails(this.patientInfo, this.visit?.attributes);
+    this.abdmHiTypes = [];
+    this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(
+      filter((hiTypes) => hiTypes !== null), // doctor closed the ABDM popup -> abort share
+      tap((hiTypes) => this.abdmHiTypes = hiTypes),
+      switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ namcoReferral }))
+    ).subscribe((confirmed: boolean) => {
+        if (!confirmed) { return; }
+        if (namcoReferral) {
+          this.referToNamco(namcoReferral);
+        } else {
+          this.completeVisitAndShare();
+        }
+      });
     });
   }
 
@@ -1095,6 +1121,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
         this.prescriptionShared = true;
         this.visitCompleted = true;
         this.queueService.markPrescriptionShared(this.visitUuid).subscribe();
+        // ABDM: link this visit's care context with the selected HI types
+        this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patientInfo, encounterUuid: res.uuid, hiTypes: this.abdmHiTypes });
         this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
           if (result === 'view') {
             this.coreService.openVisitPrescriptionModal({ uuid: this.visitUuid });
@@ -1105,6 +1133,29 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       },
       error: () => this.showSharePrescriptionError()
     });
+  }
+
+  /**
+   * ABDM: visit data previewed in the HI-type selection popup
+   * @returns {AbdmCareContextData}
+   */
+  private getAbdmCareContextData(): AbdmCareContextData {
+    return {
+      visit: this.visit,
+      patient: this.patientInfo,
+      provider: this.provider,
+      vitals: (this.visit?.encounters as any[])?.find((e) => e?.encounterType?.display === visitTypes.VITALS)?.obs ?? [],
+      diagnosis: this.addedDiagnoses.map((d) => ({ diagnosisName: d.name, diagnosisType: d.type, diagnosisStatus: d.status })),
+      medicines: this.addedMedicines,
+      tests: this.tests,
+      advices: this.advices,
+      followUp: {
+        wantFollowUp: this.wantFollowUp === null ? null : (this.wantFollowUp ? 'Yes' : 'No'),
+        followUpDate: this.followUpDate,
+        followUpTime: this.followUpTime,
+        followUpReason: this.followUpReason
+      }
+    };
   }
 
   private showSharePrescriptionError(): void {
