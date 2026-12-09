@@ -8,13 +8,14 @@ on:
         default: all
         options:
           - turn
-    
+
   push:
     branches:
-      - development_master
+      - ap_production_master
 
 jobs:
   set-matrix:
+    if: github.ref == 'refs/heads/ap_production_master'
     runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.set.outputs.targets }}
@@ -23,7 +24,7 @@ jobs:
         id: set
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.target }}" != "all" ]; then
-            echo "targets=[\"${{ inputs.target }}\"]" >> "$GITHUB_OUTPUT"
+            echo 'targets=["${{ inputs.target }}"]' >> "$GITHUB_OUTPUT"
           else
             echo 'targets=["turn"]' >> "$GITHUB_OUTPUT"
           fi
@@ -44,15 +45,20 @@ jobs:
 
       - name: Resolve deploy host
         id: resolve
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          TURN_HOST: ${{ secrets.TURN_HOST }}
         run: |
-          case "${{ matrix.target }}" in
-           
+          case "$DEPLOY_TARGET" in
             turn)
-              echo "host=${{ secrets.TURN_HOST }}" >> "$GITHUB_OUTPUT"
+              if [ -z "$TURN_HOST" ]; then
+                echo "TURN_HOST secret is not configured" >&2
+                exit 1
+              fi
+              echo "host=$TURN_HOST" >> "$GITHUB_OUTPUT"
               ;;
-           
             *)
-              echo "Unknown matrix target: ${{ matrix.target }}" >&2
+              echo "Unknown matrix target: $DEPLOY_TARGET" >&2
               exit 1
               ;;
           esac
