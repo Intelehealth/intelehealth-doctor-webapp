@@ -1,5 +1,5 @@
 import { EncounterModel } from 'src/app/model/model';
-import { parseNcdScreening } from './ncd-screening.model';
+import { ncdPhotoObsUuids, parseNcdScreening } from './ncd-screening.model';
 
 /** NCD Screening encounter as recorded by the health worker app. */
 function ncdEncounter(overrides: { [concept: string]: any } = {}, datetime = '2026-11-26T14:24:21.000+0530'): EncounterModel {
@@ -83,5 +83,31 @@ describe('parseNcdScreening', () => {
     const ncd = parseNcdScreening([older, latest])!;
     expect(ncd.cbacScore).toBe(7);
     expect(ncd.cbacQuestions).toEqual([]);
+  });
+
+  describe('medicine photos', () => {
+    const PHYSICAL_EXAM = '200b7a45-77bc-4986-b879-cc727f5f7d5b';
+    const photo = (uuid: string, comment: string) => ({ uuid, comment, value: { display: 'raw file' }, concept: { uuid: PHYSICAL_EXAM, display: null } });
+
+    it('lists the Physical Examination images of the NCD encounter, captioned from the comment', () => {
+      const enc = ncdEncounter();
+      enc.obs!.push(photo('p1', 'NCD medicine photo: Yes, Hypertension only') as any, photo('p2', '') as any);
+      const ncd = parseNcdScreening([enc], 'https://host/openmrs/ws/rest/v1')!;
+      expect(ncd.medicinePhotos).toEqual([
+        { src: 'https://host/openmrs/ws/rest/v1/obs/p1/value', caption: 'Yes, Hypertension only' },
+        { src: 'https://host/openmrs/ws/rest/v1/obs/p2/value', caption: '' }
+      ]);
+    });
+
+    it('has no photos when none were taken', () => {
+      expect(parseNcdScreening([ncdEncounter()])!.medicinePhotos).toEqual([]);
+    });
+
+    it('ncdPhotoObsUuids only picks photos from NCD Screening encounters', () => {
+      const enc = ncdEncounter();
+      enc.obs!.push(photo('p1', 'NCD medicine photo: Yes') as any);
+      const eye = { encounterType: { display: 'Vitals' }, obs: [photo('eye1', 'Eye') as any] };
+      expect(Array.from(ncdPhotoObsUuids([enc, eye]))).toEqual(['p1']);
+    });
   });
 });

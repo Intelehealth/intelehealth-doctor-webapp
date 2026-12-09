@@ -30,7 +30,7 @@ import {
   ADVICE_SEARCH_MAX_RESULTS, ADVICE_SEARCH_MIN_LENGTH, AI_CONFIDENCE_HIGH, AI_CONFIDENCE_MODERATE,
   DEFAULT_MEDICINE_DURATION_UNIT, DURATION_UNIT_IN_DAYS
 } from './doctor-note/doctor-note.constants';
-import { NcdScreening, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
+import { isNcdScreeningEncounter, NcdScreening, ncdPhotoObsUuids, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
 
 export interface DraftDiagnosis { name: string; type: string; status: string; code: string; uuid: string; }
 export interface DiagnosisOption { name: string; code: string; }
@@ -504,7 +504,7 @@ export class VisitSummaryV2Service {
       diagnostics: this.buildDiagnostics(encounters),
       generalExams: pe.generalExams,
       abdomenFindings: pe.abdomenFindings,
-      eyeImages: this.imageSrcsFromEncounters(encounters, conceptIds.conceptPhysicalExamination),
+      eyeImages: this.imageSrcsFromEncounters(encounters.filter(e => !isNcdScreeningEncounter(e)), conceptIds.conceptPhysicalExamination),
       documents: this.docsFromEncounters(encounters)
     };
   }
@@ -1321,7 +1321,7 @@ export class VisitSummaryV2Service {
       diagnostics: this.buildDiagnostics(encounters),
       generalExams,
       abdomenFindings,
-      eyeImages: this.buildImageSources(eyeImagesRes, visit.uuid),
+      eyeImages: this.buildImageSources(eyeImagesRes, visit.uuid, ncdPhotoObsUuids(encounters)),
       additionalNote: this.appConfigService.patient_visit_summary?.notes_section
         ? ((visit.attributes || []).find((a: any) => a.attributeType?.display === 'AdditionalNote')?.value || '')
         : '',
@@ -1662,9 +1662,9 @@ export class VisitSummaryV2Service {
     return { patientHistory, familyHistory };
   }
 
-  private buildImageSources(res: ObsApiResponseModel, visitUuid: string): string[] {
+  private buildImageSources(res: ObsApiResponseModel, visitUuid: string, exclude: Set<string> = new Set()): string[] {
     return (res.results || [])
-      .filter(obs => obs.encounter?.visit?.uuid === visitUuid)
+      .filter(obs => obs.encounter?.visit?.uuid === visitUuid && !exclude.has(obs.uuid))
       .map(obs => `${this.baseURL}/obs/${obs.uuid}/value`);
   }
 

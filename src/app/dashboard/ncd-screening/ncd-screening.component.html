@@ -40,6 +40,20 @@
       </div>
     </div>
 
+    <div class="ncd-panel ncd-photos" [class.ncd-panel-open]="photosExpanded" *ngIf="data.medicinePhotos?.length" data-test-id="ncdMedicinePhotos">
+      <button type="button" class="ncd-panel-header" (click)="photosExpanded = !photosExpanded" [attr.aria-expanded]="photosExpanded">
+        <span class="ncd-panel-title">{{ 'Previous Prescription (DM/HTN)' | translate }}</span>
+        <span class="ncd-panel-count">&bull; {{ data.medicinePhotos.length }} {{ 'Photos' | translate }}</span>
+        <mat-icon class="ncd-chevron">{{ photosExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+      <div class="ncd-photo-row" *ngIf="photosExpanded">
+        <button type="button" class="ncd-photo" *ngFor="let photo of data.medicinePhotos; let i = index" (click)="previewPhotos(i)"
+          [title]="photo.caption" [attr.data-test-id]="'ncdMedicinePhoto' + i">
+          <img [src]="photo.src" [alt]="photo.caption || ('Medicine photo' | translate)" onerror="this.style.display='none'" />
+        </button>
+      </div>
+    </div>
+
     <div class="ncd-panel" [class.ncd-panel-open]="questionsExpanded" *ngIf="data.screeningQuestions.length" data-test-id="ncdScreeningQuestions">
       <button type="button" class="ncd-panel-header" (click)="questionsExpanded = !questionsExpanded" [attr.aria-expanded]="questionsExpanded">
         <span class="ncd-panel-title">{{ 'NCD Screening Questions' | translate }}</span>

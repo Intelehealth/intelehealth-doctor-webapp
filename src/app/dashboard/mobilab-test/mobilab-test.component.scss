@@ -186,6 +186,40 @@ $mbt-text-left: 58px;
       &.ng-option-selected .ng-option-label {
         font-weight: 400 !important;
       }
+
+      // Tests under a profile heading are indented below it
+      &.ng-option-child {
+        padding-left: 40px !important;
+      }
+    }
+
+    // Profile heading row (ng-select's optgroup): same row layout as the options
+    .ng-optgroup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 52px;
+      padding: 0 20px !important;
+      background: #f7f6fc !important;
+      border-bottom: 1px solid #ecebf3;
+      cursor: pointer;
+
+      &.ng-option-marked {
+        background: $mbt-field-bg !important;
+      }
+
+      .mbt-group-label {
+        font-size: 16px;
+        font-weight: 600;
+        color: #2e1e91;
+      }
+
+      // "Booked together" on the urine heading
+      .mbt-group-hint {
+        margin-left: auto;
+        font-size: 12px;
+        color: #7c7a96;
+      }
     }
   }
 }
