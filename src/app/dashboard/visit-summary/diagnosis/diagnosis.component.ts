@@ -39,7 +39,7 @@ import { InsightService } from 'src/app/services/insight.service';
 import { insightEvents } from 'src/config/insight-events';
 import { ReportAiIssueDialogData } from 'src/app/modal-components/report-ai-issue/report-ai-issue.component';
 import { CoreService } from 'src/app/services/core/core.service';
-import { AiIssueReportService } from 'src/app/services/ai-issue-report.service';
+import { AiIssueReportService, toMedicationPanelSuggestion } from 'src/app/services/ai-issue-report.service';
 
 export const PICK_FORMATS = {
   parse: { dateInput: { month: 'short', year: 'numeric', day: 'numeric' } },
@@ -340,6 +340,10 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
     const identifiers = this.patientInfo?.identifiers || [];
     const idf = identifiers.find((i: any) => i.identifierType?.display === 'OpenMRS ID');
     return idf?.identifier || '';
+  }
+
+  openMedicationPanelReport(): void {
+    this.openReportIssue('ttx_medication', toMedicationPanelSuggestion((this.aillmtxMedicationComponent as any)?.medicationList, this.visit?.uuid));
   }
 
   openReportIssue(aiSurface: ReportAiIssueDialogData['aiSurface'], item?: any): void {

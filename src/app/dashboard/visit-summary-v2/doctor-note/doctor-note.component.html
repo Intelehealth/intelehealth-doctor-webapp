@@ -346,7 +346,7 @@
     <h4 class="vs2-ai-dx-title">
       <img src="assets/svgs/ai-sparkle.svg" alt="" /> AI-Suggested Medication
     </h4>
-    <button type="button" class="vs2-report-issue-btn" (click)="openReportIssue('ttx_medication')" title="Report an issue with these suggestions">
+    <button type="button" class="vs2-report-issue-btn" (click)="openMedicationPanelReport()" title="Report an issue with these suggestions">
       <img src="assets/svgs/alert-triangle.svg" alt="" width="20" height="20" />
     </button>
   </div>
@@ -905,5 +905,8 @@
 <div class="vs2-share-row">
   <button class="vs2-btn-primary" (click)="sharePrescription()">
     {{ prescriptionShared ? 'Update Prescription' : 'Share Prescription' }}
+  </button>
+  <button class="vs2-btn-primary" *ngIf="isNasBrand && (prescriptionShared || visitReferred)" (click)="viewPrescription()" data-test-id="btnViewPrescription">
+    View Prescription
   </button>
 </div>
