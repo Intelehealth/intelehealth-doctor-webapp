@@ -2,7 +2,8 @@ import { NoopScrollStrategy } from '@angular/cdk/overlay';
 import { Injectable } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs/internal/Observable';
-import { of } from 'rxjs';
+import { of, ReplaySubject } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData } from 'src/app/modal-components/doctor-intake-feedback/doctor-intake-feedback.component';
 import { AddLicenseKeyComponent } from 'src/app/modal-components/add-license-key/add-license-key.component';
@@ -49,6 +50,9 @@ import { ViewVisitPrescriptionComponent } from 'src/app/modal-components/view-vi
 import { LibPresciptionComponent } from 'lib-presciption';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService } from '@ngx-translate/core';   
+import { VisitService } from 'src/app/services/visit.service';
+import { AppConfigService } from 'src/app/services/app-config.service';
+import { isNcdEligible } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
 @Injectable({
   providedIn: "root",
 })
@@ -56,7 +60,9 @@ export class CoreService {
   constructor(
     private dialog: MatDialog,
     private toastr: ToastrService,
-    private translateService: TranslateService
+    private translateService: TranslateService,
+    private visitService: VisitService,
+    private appConfigService: AppConfigService
   ) {}
 
   /**
@@ -289,13 +295,31 @@ export class CoreService {
     // Turn (IS_TURN_SERVER): use the webapp's own prescription view (shows the OpenMRS ID, Turn
     // header rules). Other servers keep the lib-presciption component.
     const component: any = environment.isTurnServer ? ViewVisitPrescriptionComponent : LibPresciptionComponent;
-    const dialogRef = this.dialog.open(component, {
-      panelClass: "modal-lg",
-      data,
-      hasBackdrop: true,
-      disableClose: true,
+    const closed$ = new ReplaySubject<any>(1);
+    // lib-presciption doesn't check NCD eligibility itself: it is told whether to show the "Test" section
+    const mobilabTestEnabled$ = environment.isTurnServer ? of(false) : this.isMobilabTestEnabled(data.uuid);
+    mobilabTestEnabled$.subscribe(mobilabTestEnabled => {
+      this.dialog.open(component, {
+        panelClass: "modal-lg",
+        data: { ...data, mobilabTestEnabled },
+        hasBackdrop: true,
+        disableClose: true,
+      }).afterClosed().subscribe(closed$);
     });
-    return dialogRef.afterClosed();
+    return closed$;
+  }
+
+  /**
+   * The visit gets the Mobilab "Test" section instead of Investigations: Mobilab is on and the
+   * visit's NCD screening found the patient eligible (Diabetes / Hypertension).
+   * @param {string} visitUuid - Visit uuid
+   * @return {Observable<boolean>} - false when Mobilab is off or the visit can't be loaded
+   */
+  private isMobilabTestEnabled(visitUuid: string): Observable<boolean> {
+    if (!this.appConfigService?.mobilab_section) { return of(false); }
+    return this.visitService
+      .fetchVisitDetails(visitUuid, 'custom:(encounters:(encounterDatetime,encounterType:(display),obs:(value,concept:(uuid,display))))')
+      .pipe(map((visit: any) => isNcdEligible(visit?.encounters || [])), catchError(() => of(false)));
   }
 
   /**

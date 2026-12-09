@@ -9,12 +9,13 @@ import * as pdfMake from 'pdfmake/build/pdfmake';
 import * as pdfFonts from 'pdfmake/build/vfs_fonts';
 import { Observable, Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { conceptIds, doctorDetails, visitTypes } from 'src/config/constant';
+import { conceptIds, doctorDetails, TESTING_FACILITIES, visitTypes } from 'src/config/constant';
+import { isNcdEligible } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
 import { DiagnosisModel, DiagnosticName, DiagnosticUnit, EncounterModel, EncounterProviderModel, FollowUpDataModel, MedicineModel, ObsApiResponseModel, ObsModel, PatientHistoryModel, PatientIdentifierModel, PatientModel, PatientRegistrationFieldsModel, PatientVisitSection, PersonAttributeModel, ProviderAttributeModel, ReferralModel, StandardMedicineModel, TestModel, VisitAttributeModel, VisitModel, VitalModel } from 'src/app/model/model';
 (<any>pdfMake).vfs = pdfFonts.pdfMake.vfs;
 import { precription } from "../../utils/base64"
 import { AppConfigService } from 'src/app/services/app-config.service';
-import { calculateBMI, getAge, getFieldValueByLanguage, isFeaturePresent, isValidBase64Image, obsParse, getPatientDisplayId, PatientDisplayId, getPrescriptionSourceEncounterUuids, isNamcoDoctor, getCacheData } from 'src/app/utils/utility-functions';
+import { calculateBMI, getAge, getFieldValueByLanguage, isFeaturePresent, isValidBase64Image, obsParse, getPatientDisplayId, PatientDisplayId, getPrescriptionSourceEncounterUuids, isNamcoDoctor, getCacheData, splitTestValue } from 'src/app/utils/utility-functions';
 import { checkIsEnabled, VISIT_SECTIONS } from 'src/app/utils/visit-sections';
 import diagnostics from '../../core/data/diagnostics';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -55,6 +56,9 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   advices: ObsModel[] = [];
   additionalInstructions: ObsModel[] = [];
   tests: TestModel[] = [];
+  /** Mobilab on and the patient NCD eligible: tests show as "Test" (Testing Facility | Test), like the visit summary. */
+  mobilabTestEnabled = false;
+  testRows: { facility: string; tests: string[] }[] = [];
   referrals: ReferralModel[] = [];
   followUp: FollowUpDataModel;
   consultedDoctor: any;
@@ -132,6 +136,7 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
     this.visitService.fetchVisitDetails(uuid).subscribe((visit: VisitModel) => {
       if (visit) {
         this.visit = visit;
+        this.mobilabTestEnabled = !!this.appConfigService?.mobilab_section && isNcdEligible(visit.encounters);
         this.checkVisitStatus(visit.encounters);
         this.visitService.patientInfo(visit.patient.uuid).subscribe((patient: PatientModel) => {
           if (patient) {
@@ -450,7 +455,44 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
             this.tests.push(obs);
           }
         });
+        this.testRows = this.toTestRows(this.tests);
       });
+  }
+
+  /** "<Facility>:<Test>" obs → one row per facility, in facility-list order ("Other" for tests without a facility). */
+  private toTestRows(tests: TestModel[]): { facility: string; tests: string[] }[] {
+    const rows: { facility: string; tests: string[] }[] = [];
+    tests.forEach(t => {
+      const { facility, name } = splitTestValue(t?.value);
+      if (!name) { return; }
+      const rowFacility = facility || 'Other';
+      let row = rows.find(r => r.facility === rowFacility);
+      if (!row) { row = { facility: rowFacility, tests: [] }; rows.push(row); }
+      row.tests.push(name);
+    });
+    const order = (f: string) => { const i = TESTING_FACILITIES.indexOf(f); return i < 0 ? TESTING_FACILITIES.length : i; };
+    return rows.sort((a, b) => order(a.facility) - order(b.facility));
+  }
+
+  /** PDF body of the Tests section: a Testing Facility | Test table in the "Test" layout, else a list. */
+  renderTestSectionPDF(): any {
+    if (!this.mobilabTestEnabled) {
+      return { colSpan: 2, ul: [...this.getRecords('test')] };
+    }
+    return {
+      colSpan: 2,
+      table: {
+        widths: ['35%', '65%'],
+        headerRows: 1,
+        body: [
+          [{ text: 'Testing Facility', style: 'tableHeader' }, { text: 'Test', style: 'tableHeader' }],
+          ...(this.testRows.length
+            ? this.testRows.map(r => [r.facility, r.tests.join(', ')])
+            : [[{ text: 'No tests added', colSpan: 2 }, '']])
+        ]
+      },
+      layout: 'lightHorizontalLines'
+    };
   }
 
   /**
@@ -1580,14 +1622,9 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
           widths: [30, '*'],
           headerRows: 1,
           body: [
-            [ {image: 'test', width: 25, height: 25, border: [false, false, false, true]  }, {text: 'Investigations', style: 'sectionheader', border: [false, false, false, true] }],
+            [ {image: 'test', width: 25, height: 25, border: [false, false, false, true]  }, {text: this.mobilabTestEnabled ? 'Test' : 'Investigations', style: 'sectionheader', border: [false, false, false, true] }],
             [
-              {
-                colSpan: 2,
-                ul: [
-                  ...this.getRecords('test')
-                ]
-              }
+              this.renderTestSectionPDF()
             ]
           ]
         },

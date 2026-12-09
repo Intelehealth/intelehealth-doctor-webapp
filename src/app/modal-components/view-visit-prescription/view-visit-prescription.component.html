@@ -689,9 +689,31 @@
             <div class="data-section">
               <div class="data-section-title">
                 <img src="assets/svgs/test.svg" alt="" />
-                <h6>{{'Investigations'|translate}}</h6>
+                <h6>{{ (mobilabTestEnabled ? 'Test' : 'Investigations') | translate }}</h6>
               </div>
-              <div class="data-section-content">
+              <!-- Mobilab on + NCD eligible: tests grouped by testing facility, as in the visit summary -->
+              <div class="data-section-content" *ngIf="mobilabTestEnabled">
+                <div class="table-responsive">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{{'Testing Facility'|translate}}</th>
+                        <th scope="col">{{'Test'|translate}}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let r of testRows">
+                        <td>{{ r.facility }}</td>
+                        <td>{{ r.tests.join(', ') }}</td>
+                      </tr>
+                      <tr *ngIf="!testRows.length">
+                        <td colspan="2" class="text-center">{{'No tests added!' | translate}}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="data-section-content" *ngIf="!mobilabTestEnabled">
                 <ul *ngIf="tests?.length; else noTests" class="items-list">
                   <li *ngFor="let t of tests">
                     <div
