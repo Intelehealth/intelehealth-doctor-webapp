@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs/internal/Observable';
 import { of } from 'rxjs';
+import { keepOnLogoutDialogId } from 'src/app/core/dialogs/logout-dialogs';
 import { environment } from 'src/environments/environment';
 import { DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData } from 'src/app/modal-components/doctor-intake-feedback/doctor-intake-feedback.component';
 import { AddLicenseKeyComponent } from 'src/app/modal-components/add-license-key/add-license-key.component';
@@ -221,6 +222,7 @@ export class CoreService {
       return of(true);
     }
     const dialogRef = this.dialog.open<DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData, boolean>(DoctorIntakeFeedbackComponent, {
+      id: keepOnLogoutDialogId('doctor-intake-feedback'),
       panelClass: "modal-md",
       width: "720px",
       maxWidth: "92vw",
@@ -305,6 +307,7 @@ export class CoreService {
    */
   openChatBoxModal(data: any): MatDialogRef<ChatBoxComponent> {
     const dialogRef = this.dialog.open(ChatBoxComponent, {
+      id: keepOnLogoutDialogId('chat'),
       data,
       panelClass: ["chatbot-container", "chatbot-container-mobile"],
       backdropClass: "chatbot-backdrop",
@@ -323,6 +326,7 @@ export class CoreService {
    */
   openVideoCallModal(data: any): MatDialogRef<VideoCallComponent> {
     const dialogRef = this.dialog.open(VideoCallComponent, {
+      id: keepOnLogoutDialogId('video-call'),
       panelClass: "vc-modal-lg",
       data,
       hasBackdrop: true,
@@ -552,6 +556,7 @@ export class CoreService {
    */
   openFileDownloadDialog(data): Observable<any> {
     const dialogRef = this.dialog.open(FileDownloadComponent, {
+      id: keepOnLogoutDialogId('file-download'),
       panelClass: "modal-md",
       data,
     });
