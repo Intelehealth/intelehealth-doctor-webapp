@@ -153,3 +153,11 @@ th:last-child {
     flex-wrap: wrap;
   }
 }
+
+.attempts-cell {
+  padding: 0 16px 8px 56px;
+}
+.attempts-table {
+  width: 100%;
+  td { padding: 6px 12px 6px 0; }
+}

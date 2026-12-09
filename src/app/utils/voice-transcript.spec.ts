@@ -5,9 +5,13 @@ import {
   formatDuration,
   formatJsonHtml,
   humanizeKey,
+  isAiGeneratedNote,
+  isAiNoteLabelVisible,
   isVoiceTranscriptEnabled,
+  isVoiceTranscriptShadowMode,
   levelBarPercent,
   SILENT_RMS_THRESHOLD,
+  stripAiNotePrefix,
   summarizeChunkLevels
 } from './voice-transcript';
 
@@ -41,6 +45,58 @@ describe('voice-transcript utils', () => {
       expect(isVoiceTranscriptEnabled(null, 'webapp')).toBeFalse();
       expect(isVoiceTranscriptEnabled({}, 'webapp')).toBeFalse();
       expect(isVoiceTranscriptEnabled({ ai_llm_voice_transcript_section: true }, 'webapp')).toBeFalse();
+    });
+  });
+
+  describe('isVoiceTranscriptShadowMode', () => {
+    const cfg = (shadow: any): any => ({ ai_llm_voice_transcript_section: true, ai_llm_voice_transcript: { ...flags, shadow_mode: shadow } });
+
+    it('is true for true, 1, "1" and "true"', () => {
+      [true, 1, '1', 'true'].forEach(v => expect(isVoiceTranscriptShadowMode(cfg(v))).toBeTrue());
+    });
+
+    it('is false for false, 0, "0", "false", null, undefined, objects and missing', () => {
+      [false, 0, '0', 'false', null, undefined, {}, [], 'yes'].forEach(v => expect(isVoiceTranscriptShadowMode(cfg(v))).toBeFalse());
+      expect(isVoiceTranscriptShadowMode({ ai_llm_voice_transcript_section: true, ai_llm_voice_transcript: flags })).toBeFalse();
+      expect(isVoiceTranscriptShadowMode(null)).toBeFalse();
+      expect(isVoiceTranscriptShadowMode(undefined)).toBeFalse();
+      expect(isVoiceTranscriptShadowMode({})).toBeFalse();
+    });
+
+    it('parses stringified flags JSON and tolerates malformed JSON', () => {
+      expect(isVoiceTranscriptShadowMode({ ai_llm_voice_transcript: JSON.stringify({ shadow_mode: true }) })).toBeTrue();
+      expect(isVoiceTranscriptShadowMode({ ai_llm_voice_transcript: JSON.stringify({ shadow_mode: '0' }) })).toBeFalse();
+      expect(isVoiceTranscriptShadowMode({ ai_llm_voice_transcript: '{bad' })).toBeFalse();
+      expect(isVoiceTranscriptShadowMode({ ai_llm_voice_transcript: 'null' })).toBeFalse();
+      expect(isVoiceTranscriptShadowMode({ ai_llm_voice_transcript: 5 as any })).toBeFalse();
+    });
+
+    it('keeps recording enabled in shadow mode', () => {
+      expect(isVoiceTranscriptEnabled(cfg(true), 'webapp')).toBeTrue();
+    });
+  });
+
+  describe('isAiNoteLabelVisible', () => {
+    it('is hidden in shadow mode, when the section is off and for missing config', () => {
+      expect(isAiNoteLabelVisible({ ai_llm_voice_transcript_section: true, ai_llm_voice_transcript: flags })).toBeTrue();
+      expect(isAiNoteLabelVisible({ ai_llm_voice_transcript_section: true, ai_llm_voice_transcript: { ...flags, shadow_mode: '1' } })).toBeFalse();
+      expect(isAiNoteLabelVisible({ ai_llm_voice_transcript_section: '0', ai_llm_voice_transcript: flags })).toBeFalse();
+      expect(isAiNoteLabelVisible(null)).toBeFalse();
+      expect(isAiNoteLabelVisible({})).toBeFalse();
+    });
+  });
+
+  describe('isAiGeneratedNote', () => {
+    it('matches the prefix ignoring leading whitespace and case', () => {
+      expect(isAiGeneratedNote('AI generated summary:\nPatient has fever')).toBeTrue();
+      expect(isAiGeneratedNote('  \n AI generated summary: x')).toBeTrue();
+      expect(isAiGeneratedNote('ai GENERATED SUMMARY:')).toBeTrue();
+    });
+
+    it('is false for null, undefined, empty, non-strings and other text', () => {
+      [null, undefined, '', '   ', 0, 5, {}, [], ['AI generated summary:'], true].forEach(v => expect(isAiGeneratedNote(v)).toBeFalse());
+      expect(isAiGeneratedNote('Note: AI generated summary:')).toBeFalse();
+      expect(isAiGeneratedNote('AI generated summary')).toBeFalse();
     });
   });
 
@@ -152,6 +208,37 @@ describe('voice-transcript utils', () => {
         {}
       ])).toEqual({ localDetected: 1, localMeasured: 2, remoteDetected: 2, remoteMeasured: 3 });
       expect(summarizeChunkLevels(null)).toEqual({ localDetected: 0, localMeasured: 0, remoteDetected: 0, remoteMeasured: 0 });
+    });
+  });
+  describe('stripAiNotePrefix', () => {
+    it('returns empty string for non-strings', () => {
+      expect(stripAiNotePrefix(null)).toBe('');
+      expect(stripAiNotePrefix(undefined)).toBe('');
+      expect(stripAiNotePrefix('')).toBe('');
+      expect(stripAiNotePrefix(5)).toBe('');
+      expect(stripAiNotePrefix({ value: 'AI generated summary:\nx' })).toBe('');
+    });
+
+    it('returns prefix-only input as empty', () => {
+      expect(stripAiNotePrefix('AI generated summary:')).toBe('');
+      expect(stripAiNotePrefix('AI generated summary:\n')).toBe('');
+    });
+
+    it('is case-insensitive and tolerates leading whitespace', () => {
+      expect(stripAiNotePrefix('ai generated summary: fever')).toBe('fever');
+      expect(stripAiNotePrefix('AI GENERATED SUMMARY:fever')).toBe('fever');
+      expect(stripAiNotePrefix('\n  \tAI generated summary:\nfever')).toBe('fever');
+    });
+
+    it('leaves text without a leading prefix unchanged', () => {
+      expect(stripAiNotePrefix('plain note')).toBe('plain note');
+      expect(stripAiNotePrefix('Doctor said AI generated summary: x')).toBe('Doctor said AI generated summary: x');
+      expect(stripAiNotePrefix('  padded note ')).toBe('  padded note ');
+    });
+
+    it('strips the prefix from a real multi-line summary and keeps the body', () => {
+      const body = 'Chief complaint: fever for 3 days\n\nHistory:\n- cough\n- headache';
+      expect(stripAiNotePrefix(`AI generated summary:\n${body}`)).toBe(body);
     });
   });
 });

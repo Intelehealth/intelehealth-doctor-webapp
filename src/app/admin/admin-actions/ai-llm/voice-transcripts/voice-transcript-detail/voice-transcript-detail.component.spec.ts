@@ -5,7 +5,7 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { NEVER, of, throwError } from 'rxjs';
 import { VoicedocService } from 'src/app/services/voicedoc.service';
-import { VoiceTranscriptDetailComponent } from './voice-transcript-detail.component';
+import { NOTE_STATUS_LABELS, VoiceTranscriptDetailComponent } from './voice-transcript-detail.component';
 
 describe('VoiceTranscriptDetailComponent', () => {
   let fixture: ComponentFixture<VoiceTranscriptDetailComponent>;
@@ -72,6 +72,26 @@ describe('VoiceTranscriptDetailComponent', () => {
     fixture.componentInstance.showEmpty = true;
     fixture.detectChanges();
     expect(sectionTitles()).toEqual(['Diagnosis', 'Medications', 'Advice and Instructions', 'Vitals']);
+  });
+
+  it('lists feedback rows from the detail', () => {
+    create(of({ success: true, data: { ...detail, feedback: [
+      { id: 'f1', rating: 'flag', reason: 'not_said', comment: 'Patient never said this', userUuid: 'u', createdAt: '2026-12-01T10:00:00.000Z' },
+      { id: 'f2', rating: 'helpful', reason: null, comment: null, userUuid: null, createdAt: 'garbage' },
+      null
+    ] } }));
+    const rows = fixture.nativeElement.querySelectorAll('[data-test-id="voiceTranscriptFeedbackRow"]');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('flag');
+    expect(rows[0].textContent).toContain('not_said');
+    expect(rows[0].textContent).toContain('Patient never said this');
+    expect(rows[1].textContent).toContain('helpful');
+  });
+
+  it('shows no feedback block when feedback is missing or not an array', () => {
+    create(of({ success: true, data: { ...detail, feedback: 'oops' as any } }));
+    expect(fixture.nativeElement.querySelector('[data-test-id="voiceTranscriptFeedbackRow"]')).toBeNull();
+    expect(fixture.componentInstance.feedbackRows).toEqual([]);
   });
 
   it('shows "Admin access required" on 403', () => {
@@ -298,5 +318,10 @@ describe('VoiceTranscriptDetailComponent', () => {
       expect(q('[data-test-id="voiceTranscriptChunkTable"]')).toBeNull();
       expect(fixture.componentInstance.levelSummary).toBeNull();
     });
+  });
+
+  it('labels the shadow and empty note statuses', () => {
+    expect(NOTE_STATUS_LABELS.shadow).toBe('Shadow mode (not written)');
+    expect(NOTE_STATUS_LABELS.empty).toBe('Empty summary');
   });
 });

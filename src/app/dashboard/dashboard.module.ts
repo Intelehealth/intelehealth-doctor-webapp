@@ -45,6 +45,7 @@ import { KaleyraCallRecorderComponent } from './visit-summary-v2/kaleyra-call-re
 import { PatientHeaderCardComponent } from './visit-summary-v2/patient-header-card/patient-header-card.component';
 import { VisitSidebarComponent } from './visit-summary-v2/visit-sidebar/visit-sidebar.component';
 import { CurrentVisitDetailsComponent } from './visit-summary-v2/current-visit-details/current-visit-details.component';
+import { AiNoteLabelComponent } from './ai-note-label/ai-note-label.component';
 import { DoctorNoteComponent } from './visit-summary-v2/doctor-note/doctor-note.component';
 import { FollowUpDatePickerComponent } from './visit-summary-v2/follow-up-date-picker/follow-up-date-picker.component';
 import { OverlayModule } from '@angular/cdk/overlay';
@@ -128,6 +129,7 @@ export function HttpLoaderFactory(httpClient: HttpClient) {
     MatProgressSpinnerModule,
     SharedModule,
     ReferralConsentComponent,
+    AiNoteLabelComponent,
     AbdmModule
   ],
   providers: [

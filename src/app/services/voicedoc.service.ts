@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { AuthService } from './auth.service';
-import { VoiceTranscriptSource } from '../utils/voice-transcript';
+import { VoiceFeedbackReason, VoiceTranscriptSource } from '../utils/voice-transcript';
 
 export interface VoicedocSessionRequest {
   visitUuid: string;
@@ -41,7 +41,7 @@ export interface VoicedocTranscriptItem {
   error: string;
 }
 
-export type VoicedocNoteStatus = 'saved' | 'updated' | 'disabled' | 'no_encounter' | 'error';
+export type VoicedocNoteStatus = 'saved' | 'updated' | 'disabled' | 'no_encounter' | 'error' | 'shadow' | 'empty';
 
 export type VoicedocChunkStatus = 'queued' | 'uploaded' | 'failed' | 'skipped';
 
@@ -62,6 +62,45 @@ export interface VoicedocTranscriptChunk {
   uploadedAt: string | null;
 }
 
+export interface VoicedocFeedbackRow {
+  id: string;
+  rating: string;
+  reason: string | null;
+  comment: string | null;
+  userUuid: string | null;
+  createdAt: string;
+}
+
+export interface VoicedocFeedbackRequest {
+  visitUuid: string;
+  noteObsUuid?: string;
+  transcriptId?: string;
+  rating: 'flag' | 'helpful';
+  reason?: VoiceFeedbackReason;
+  comment?: string;
+}
+
+export interface VoicedocVisitGroup {
+  visitUuid: string;
+  patientUuid: string;
+  patientName: string;
+  patientIdentifier: string;
+  doctorName: string;
+  attempts: number;
+  latestStartedAt: string;
+  items: VoicedocTranscriptItem[];
+}
+
+export interface VoicedocGroupedListResponse {
+  success: boolean;
+  data: {
+    items: VoicedocVisitGroup[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export interface VoicedocTranscriptDetail extends VoicedocTranscriptItem {
   transcript: string | null;
   summary: { [section: string]: any } | null;
@@ -75,6 +114,7 @@ export interface VoicedocTranscriptDetail extends VoicedocTranscriptItem {
   noteStatus?: VoicedocNoteStatus | null;
   noteError?: string | null;
   chunks?: VoicedocTranscriptChunk[];
+  feedback?: VoicedocFeedbackRow[];
 }
 
 export interface VoicedocTranscriptListResponse {
@@ -117,6 +157,16 @@ export class VoicedocService {
     let params = new HttpParams().set('page', String(page)).set('limit', String(limit));
     if (source) params = params.set('source', source);
     return this.http.get<VoicedocTranscriptListResponse>(`${this.base}/voicedoc/transcripts`, { params });
+  }
+
+  listVisitGroups(page: number, limit: number, source?: VoiceTranscriptSource): Observable<VoicedocGroupedListResponse> {
+    let params = new HttpParams().set('groupBy', 'visit').set('page', String(page)).set('limit', String(limit));
+    if (source) params = params.set('source', source);
+    return this.http.get<VoicedocGroupedListResponse>(`${this.base}/voicedoc/transcripts`, { params });
+  }
+
+  sendFeedback(body: VoicedocFeedbackRequest): Observable<{ success: boolean; data: { id: string } }> {
+    return this.http.post<{ success: boolean; data: { id: string } }>(`${this.base}/voicedoc/feedback`, body);
   }
 
   getTranscript(id: string): Observable<VoicedocTranscriptDetailResponse> {

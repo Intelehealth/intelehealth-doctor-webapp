@@ -1090,6 +1090,7 @@
                       [attr.disabled]="(isMCCUser || !isVisitNoteProvider || visitEnded)? 'disabled' : null"
                       data-test-id="textareaPatientInteractionNotes"
                     ></textarea>
+                    <app-ai-note-label [value]="patientInteractionNotesForm.value.value" [obsUuid]="patientInteractionNotesForm.value.uuid" [visitUuid]="visit?.uuid"></app-ai-note-label>
                     <button [disabled]="!patientInteractionNotesForm.value.value" *ngIf="!isMCCUser && isVisitNoteProvider && !visitEnded" type="submit" (click)="saveDDxNotes()" class="save-btn" data-test-id="btnSaveNotes">Save</button>
                   </form>
                 </div>

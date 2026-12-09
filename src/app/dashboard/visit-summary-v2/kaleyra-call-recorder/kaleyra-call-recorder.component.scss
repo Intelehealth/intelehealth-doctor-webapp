@@ -221,3 +221,26 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
+
+.kcr-bar-live {
+  border: 2px solid #e53935;
+  background: #fff5f5;
+
+  .kcr-title {
+    color: #b71c1c;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .kcr-dot {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.kcr-notice {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7f1d1d;
+}

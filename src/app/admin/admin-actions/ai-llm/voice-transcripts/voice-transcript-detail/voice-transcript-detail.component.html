@@ -64,6 +64,15 @@
         </ng-container>
       </ng-container>
 
+      <ng-container *ngIf="feedbackRows.length">
+        <div class="block-title">{{ "Doctor feedback" | translate }} ({{ feedbackRows.length }})</div>
+        <div class="transcript-box" *ngFor="let fb of feedbackRows" data-test-id="voiceTranscriptFeedbackRow">
+          <strong>{{ fb.rating || "-" }}</strong><ng-container *ngIf="fb.reason"> &middot; {{ fb.reason }}</ng-container>
+          <ng-container *ngIf="validDate(fb.createdAt)"> &middot; {{ fb.createdAt | date : "dd MMM, yyyy h:mm a" }}</ng-container>
+          <div *ngIf="fb.comment">{{ fb.comment }}</div>
+        </div>
+      </ng-container>
+
       <div class="block-title d-flex align-items-center justify-content-between">
         <span>{{ "Summary" | translate }}</span>
         <span class="summary-actions" *ngIf="sections.length">

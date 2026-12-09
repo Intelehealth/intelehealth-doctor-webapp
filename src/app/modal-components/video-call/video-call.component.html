@@ -15,6 +15,10 @@
   </div>
 </div> -->
 <mat-dialog-content [disableDirective]="true">
+  <div class="rec-indicator" *ngIf="recordingIndicator" role="status" data-test-id="callRecordingIndicator">
+    <div class="rec-indicator-head"><span class="rec-indicator-dot"></span><span class="rec-indicator-title">Recording</span></div>
+    <div class="rec-indicator-sub" *ngIf="!transcriptionStarted" data-test-id="callRecordingPending">Recording starts when the call connects</div>
+  </div>
   <div class="container-fluid">
     <div class="row">
       <div class="col p-0">

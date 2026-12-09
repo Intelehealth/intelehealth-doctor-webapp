@@ -62,6 +62,36 @@ describe('KaleyraCallRecorderComponent', () => {
     expect(fixture.nativeElement.querySelector('.kcr-bar')).toBeTruthy();
   });
 
+  it('shows the recording bar immediately in a starting state before the mic is ready', () => {
+    recorder.start.and.callFake(() => Promise.resolve());
+    calls.next(call);
+    fixture.detectChanges();
+    expect(component.phase).toBe('starting');
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorder"]')).toBeNull();
+    const bar = fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorderBar"]');
+    expect(bar).toBeTruthy();
+    expect(bar.textContent).toContain('Recording starting');
+    expect(bar.querySelector('.kcr-dot-live')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraRecordingNotice"]').textContent).toContain('Recording started when you placed the call');
+    expect(button('btnKaleyraRecordStop').disabled).toBeTrue();
+  });
+
+  it('moves from starting to recording and keeps the indicator visible in shadow mode', () => {
+    config.ai_llm_voice_transcript = { record_transcribe_webapp: true, shadow_mode: true };
+    calls.next(call);
+    fixture.detectChanges();
+    expect(component.phase).toBe('recording');
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorderBar"]').textContent).toContain('Recording');
+  });
+
+  it('returns from starting to the fallback modal when the mic fails', () => {
+    recorder.start.and.callFake(() => { state.next('error'); return Promise.resolve(); });
+    calls.next(call);
+    fixture.detectChanges();
+    expect(component.phase).toBe('ready');
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorderBar"]')).toBeNull();
+  });
+
   it('does not start when web call transcription is off', () => {
     config.ai_llm_voice_transcript = { record_transcribe_webapp: false };
     calls.next(call);

@@ -1,0 +1,7 @@
+<span class="ai-note-label" *ngIf="visible" data-test-id="aiNoteLabel">
+  <span class="ai-note-chip" data-test-id="aiNoteChip"><mat-icon>auto_awesome</mat-icon>AI-generated, please verify</span>
+  <ng-container *ngIf="canSend">
+    <button type="button" class="ai-note-action" (click)="flag()" data-test-id="btnAiNoteFlag"><mat-icon>flag</mat-icon>Flag</button>
+    <button type="button" class="ai-note-action" [disabled]="sending || helpfulSent" (click)="helpful()" data-test-id="btnAiNoteHelpful"><mat-icon>thumb_up</mat-icon>{{ helpfulSent ? 'Thanks' : 'Helpful' }}</button>
+  </ng-container>
+</span>
