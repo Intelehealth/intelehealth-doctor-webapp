@@ -102,6 +102,11 @@
   position: sticky;
   top: 64px;
   z-index: 100;
+
+  // Turn (IS_TURN_SERVER): patient header scrolls with the page instead of sticking.
+  &.no-sticky {
+    position: static;
+  }
 }
 
 .patient-info-main {
