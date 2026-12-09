@@ -2,6 +2,7 @@ import { NoopScrollStrategy } from '@angular/cdk/overlay';
 import { Injectable } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs/internal/Observable';
+import { keepOnLogoutDialogId } from 'src/app/core/dialogs/logout-dialogs';
 import { AddLicenseKeyComponent } from 'src/app/modal-components/add-license-key/add-license-key.component';
 import { AddTicketComponent } from 'src/app/modal-components/add-ticket/add-ticket.component';
 import { AppointmentDetailMonthComponent } from 'src/app/modal-components/appointment-detail-month/appointment-detail-month.component';
@@ -265,6 +266,7 @@ export class CoreService {
    */
   openChatBoxModal(data: any): MatDialogRef<ChatBoxComponent> {
     const dialogRef = this.dialog.open(ChatBoxComponent, {
+      id: keepOnLogoutDialogId('chat'),
       data,
       panelClass: ["chatbot-container", "chatbot-container-mobile"],
       backdropClass: "chatbot-backdrop",
@@ -283,6 +285,7 @@ export class CoreService {
    */
   openVideoCallModal(data: any): MatDialogRef<VideoCallComponent> {
     const dialogRef = this.dialog.open(VideoCallComponent, {
+      id: keepOnLogoutDialogId('video-call'),
       panelClass: "vc-modal-lg",
       data,
       hasBackdrop: true,
@@ -512,6 +515,7 @@ export class CoreService {
    */
   openFileDownloadDialog(data): Observable<any> {
     const dialogRef = this.dialog.open(FileDownloadComponent, {
+      id: keepOnLogoutDialogId('file-download'),
       panelClass: "modal-md",
       data,
     });

@@ -16,6 +16,22 @@ export interface AiIssueReportPayload {
   patient_openmrs_id?: string;
 }
 
+export function toMedicationPanelSuggestion(list: unknown, visitUuid?: string): { medications: any[] } | undefined {
+  if (!Array.isArray(list)) {
+    console.warn('[ai-issue-report] medication panel report without a medication list', { visitUuid, reason: list == null ? 'missing' : typeof list });
+    return undefined;
+  }
+  const medications = list.filter(m => !!m && typeof m === 'object' && !Array.isArray(m));
+  if (!medications.length) {
+    console.warn('[ai-issue-report] medication panel report with no usable medications', { visitUuid, received: list.length });
+    return undefined;
+  }
+  if (medications.length !== list.length) {
+    console.warn('[ai-issue-report] dropped malformed medication entries', { visitUuid, dropped: list.length - medications.length });
+  }
+  return { medications };
+}
+
 @Injectable({
   providedIn: 'root'
 })
