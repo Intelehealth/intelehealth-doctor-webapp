@@ -11,6 +11,7 @@ import { CoreService } from 'src/app/services/core/core.service';
 import { QueueService } from 'src/app/services/queue.service';
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { ReportAiIssueDialogData } from 'src/app/modal-components/report-ai-issue/report-ai-issue.component';
+import { toMedicationPanelSuggestion } from 'src/app/services/ai-issue-report.service';
 import {
   DiagnosisOption, DraftAdvice, DraftDiagnosis, DraftInstruction, DraftMedication, DraftReferral,
   DraftTest, DraftTextItem, VisitSummaryV2Service
@@ -189,6 +190,10 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     const identifiers = (this.patientInfo as any)?.identifiers || [];
     const idf = identifiers.find((i: any) => i.identifierType?.display === 'OpenMRS ID');
     return idf?.identifier || '';
+  }
+
+  openMedicationPanelReport(): void {
+    this.openReportIssue('ttx_medication', toMedicationPanelSuggestion(this.aiMedicationRaw, this.visitUuid || this.visit?.uuid));
   }
 
   openReportIssue(aiSurface: ReportAiIssueDialogData['aiSurface'], item?: any): void {
