@@ -30,12 +30,13 @@ import {
   ADVICE_SEARCH_MAX_RESULTS, ADVICE_SEARCH_MIN_LENGTH, AI_CONFIDENCE_HIGH, AI_CONFIDENCE_MODERATE,
   DEFAULT_MEDICINE_DURATION_UNIT, DURATION_UNIT_IN_DAYS
 } from './doctor-note/doctor-note.constants';
+import { NcdScreening, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
 
 export interface DraftDiagnosis { name: string; type: string; status: string; code: string; uuid: string; }
 export interface DiagnosisOption { name: string; code: string; }
 export interface DraftMedication { drug: string; dose: string; durationNo: string; durationUnit: string; instructRemark: string; frequency: string; uuid: string; }
 export interface DraftAdvice { value: string; uuid: string; }
-export interface DraftTest { value: string; uuid: string; }
+export interface DraftTest { value: string; uuid: string; comment?: string; }
 export interface DraftReferral { speciality: string; facility: string; priority: string; reason: string; uuid: string; }
 export interface DraftFollowUp { wantFollowUp: boolean; date: string; time: string; reason: string; type: string; uuid: string; }
 export interface DraftTextItem { value: string; uuid: string; }
@@ -90,6 +91,8 @@ export interface CurrentVisitData {
   eyeImages: string[];
   additionalNote: string;
   documents: DocItem[];
+  ncdScreening: NcdScreening | null;
+  bpReadings: VitalCell[];
 }
 
 /** Marker the old non-AI Visit Summary puts in front of an additional instruction's value. */
@@ -99,7 +102,6 @@ const VISIT_NOTE_ENCOUNTER_TYPE = 'd7151f82-c1f3-4152-a605-2f9ea7414a79';
 const SPECIALIST_VISIT_NOTE_ENCOUNTER_TYPE = '086f323a-b90b-49aa-a3ca-fb9ed8ab7426';
 const REFERRAL_ENCOUNTER_TYPE = '95f4ae7f-6caa-4c66-950f-7f3d6072ce56';
 const ROUTING_SPECIALIZATION_ATTRIBUTE_TYPE = '8128ee6a-af76-4c79-8c99-b7de54e13f8d';
-
 @Injectable({ providedIn: 'root' })
 export class VisitSummaryV2Service {
   private baseURL = environment.baseURL;
@@ -796,7 +798,7 @@ export class VisitSummaryV2Service {
   private parseTests(res: ObsApiResponseModel, visitUuid: string): DraftTest[] {
     return (res.results || [])
       .filter((obs: ObsModel) => obs.encounter?.visit?.uuid === visitUuid)
-      .map((obs: ObsModel) => ({ value: obs.value, uuid: obs.uuid || '' }));
+      .map((obs: ObsModel) => ({ value: obs.value, uuid: obs.uuid || '', comment: (obs as any).comment || '' }));
   }
 
   private parseReferrals(res: ObsApiResponseModel, visitUuid: string): DraftReferral[] {
@@ -1276,7 +1278,8 @@ export class VisitSummaryV2Service {
     const encounters = visit.encounters || [];
     const clinicName = visit.location?.display || '';
     const visitStatus = this.getVisitStatus(encounters);
-    const vitals = this.buildVitals(encounters);
+    const bpReadings = this.buildBpReadings(encounters);
+    const vitals = this.buildVitals(encounters, bpReadings.length > 0);
     const { chiefComplaints, complaintDetails, associatedSymptoms } = this.parseCheckUpReason(encounters);
     const { generalExams, abdomenFindings } = this.parsePhysicalExam(encounters);
     const { patientHistory, familyHistory } = this.parseMedicalHistory(encounters);
@@ -1322,7 +1325,9 @@ export class VisitSummaryV2Service {
       additionalNote: this.appConfigService.patient_visit_summary?.notes_section
         ? ((visit.attributes || []).find((a: any) => a.attributeType?.display === 'AdditionalNote')?.value || '')
         : '',
-      documents: this.buildDocuments(docsRes, visit.uuid)
+      documents: this.buildDocuments(docsRes, visit.uuid),
+      ncdScreening: this.appConfigService.ncd_section ? parseNcdScreening(encounters) : null,
+      bpReadings
     };
   }
 
@@ -1450,16 +1455,39 @@ export class VisitSummaryV2Service {
     return '';
   }
 
-  private buildVitals(encounters: EncounterModel[]): VitalCell[] {
+  private buildVitals(encounters: EncounterModel[], hideBp = false): VitalCell[] {
     const vitalObs = this.getVitalObs(encounters);
     const config: VitalModel[] = [...(this.appConfigService.patient_vitals || [])];
-    return config.map(v => {
+    return config.filter(v => !(hideBp && [conceptIds.conceptBpSystolic, conceptIds.conceptBpDiastolic].includes(v.uuid))).map(v => {
       const value = this.getObsValue(v.uuid, v.key, vitalObs, config);
       return {
         label: v.name,
         value: value ?? (/blood\s*group/i.test(v.name || '') ? 'NA' : '')
       };
     });
+  }
+
+  /**
+  * NCD: BP Reading 1..3 + Final Reading. The SBP/DBP obs on the Vitals encounter carry the reading
+  * number in their comment ("1", "2", "3"); the highest number is the final reading.
+  * Empty for a normal single-reading visit (no comment) or when the NCD feature is off.
+  */
+  private buildBpReadings(encounters: EncounterModel[]): VitalCell[] {
+    if (!this.appConfigService.ncd_section) { return []; }
+    const readings: { [n: number]: { sbp?: any; dbp?: any } } = {};
+    this.getVitalObs(encounters).forEach(o => {
+      const n = Number(o.comment);
+      if (!n) { return; }
+      if (o.concept?.uuid === conceptIds.conceptBpSystolic) { readings[n] = { ...readings[n], sbp: o.value }; }
+      if (o.concept?.uuid === conceptIds.conceptBpDiastolic) { readings[n] = { ...readings[n], dbp: o.value }; }
+    });
+    const numbers = Object.keys(readings).map(Number);
+    if (!numbers.length) { return []; }
+    const bp = (n: number) => readings[n] ? `${readings[n].sbp ?? '-'}/${readings[n].dbp ?? '-'} mmHg` : 'Not taken';
+    return [
+      ...[1, 2, 3].map(n => ({ label: `BP Reading ${n}`, value: bp(n) })),
+      { label: 'Final Reading', value: bp(Math.max(...numbers)) }
+    ];
   }
 
   /** Diagnostic test results — recorded on the Vitals encounter, configured via Admin > Diagnostics. */
@@ -1470,7 +1498,8 @@ export class VisitSummaryV2Service {
     return config.map(d => ({
       label: d.name,
       value: this.getObsValue(d.uuid, d.key, vitalObs, config) || 'No information',
-      bold: d.name === 'HbA1c'
+      bold: d.name === 'HbA1c',
+      highlight: !!this.appConfigService.ncd_section && d.name === 'HbA1c'
     }));
   }
 
@@ -1492,6 +1521,13 @@ export class VisitSummaryV2Service {
     return value;
   }
 
+ 
+  private getObsText(obs: ObsModel): string {
+    const value = this.visitService.getData(obs)?.value;
+    if (typeof value !== 'string') { return value; }
+    return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+
   private parseCheckUpReason(encounters: EncounterModel[]): {
     chiefComplaints: string[]; complaintDetails: ComplaintDetail[]; associatedSymptoms: SymptomGroup[];
   } {
@@ -1503,7 +1539,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display !== visitTypes.CURRENT_COMPLAINT) { return; }
-        const parsed = this.visitService.getData(obs)?.value;
+        const parsed = this.getObsText(obs);
         if (!parsed) { return; }
         const currentComplaint = parsed.split('<b>');
         for (let i = 0; i < currentComplaint.length; i++) {
@@ -1553,7 +1589,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display !== 'PHYSICAL EXAMINATION') { return; }
-        const parsed = this.visitService.getData(obs)?.value?.replace(new RegExp('<br/>►', 'g'), '');
+        const parsed = this.getObsText(obs)?.replace(new RegExp('<br/>►', 'g'), '');
         if (!parsed) { return; }
         const physicalExam = parsed.split('<b>');
         for (let i = 0; i < physicalExam.length; i++) {
@@ -1589,7 +1625,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display === visitTypes.MEDICAL_HISTORY) {
-          const parsed = this.visitService.getData(obs)?.value?.split('<br/>') || [];
+          const parsed = this.getObsText(obs)?.split('<br/>') || [];
           parsed.forEach((line: string) => {
             if (!line) { return; }
             const splitByDash = line.split('-');
@@ -1600,7 +1636,7 @@ export class VisitSummaryV2Service {
           });
         }
         if (obs.concept?.display === visitTypes.FAMILY_HISTORY) {
-          const parsed = this.visitService.getData(obs)?.value?.split('<br/>') || [];
+          const parsed = this.getObsText(obs)?.split('<br/>') || [];
           parsed.forEach((line: string) => {
             if (!line) { return; }
             if (line.includes(':')) {

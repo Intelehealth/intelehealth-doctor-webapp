@@ -13,6 +13,7 @@ import { HelpMenuComponent } from './help-menu/help-menu.component';
 import { SelectLanguageComponent } from './select-language/select-language.component';
 import { ConfirmDialogComponent } from './confirm-dialog/confirm-dialog.component';
 import { SharePrescriptionComponent } from './share-prescription/share-prescription.component';
+import { MobilabBookingConfirmComponent } from './mobilab-booking-confirm/mobilab-booking-confirm.component';
 import { SharePrescriptionSuccessComponent } from './share-prescription-success/share-prescription-success.component';
 import { SharePrescriptionErrorComponent } from './share-prescription-error/share-prescription-error.component';
 import { ViewVisitSummaryComponent } from './view-visit-summary/view-visit-summary.component';
@@ -70,6 +71,7 @@ import { DdxTtxOverrideReasonComponent } from './ddx-ttx-override-reason/ddx-ttx
         SelectLanguageComponent,
         ConfirmDialogComponent,
         SharePrescriptionComponent,
+        MobilabBookingConfirmComponent,
         SharePrescriptionSuccessComponent,
         SharePrescriptionErrorComponent,
         ViewVisitSummaryComponent,

@@ -182,6 +182,13 @@ export class AdminActionsComponent implements OnInit {
       path: "admin/actions/ncd",
       isLocalPath: true
     },
+    {
+      title: "Mobilab",
+      desc: "Manage Mobilab lab test bookings and reports",
+      icon: "assets/svgs/mobilab.svg",
+      path: "admin/actions/mobilab",
+      isLocalPath: true
+    },
   ];
   constructor(
     private pageTitleService: PageTitleService,

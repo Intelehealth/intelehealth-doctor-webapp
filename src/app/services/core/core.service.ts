@@ -2,6 +2,9 @@ import { NoopScrollStrategy } from '@angular/cdk/overlay';
 import { Injectable } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs/internal/Observable';
+import { of } from 'rxjs';
+import { environment } from 'src/environments/environment';
+import { DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData } from 'src/app/modal-components/doctor-intake-feedback/doctor-intake-feedback.component';
 import { AddLicenseKeyComponent } from 'src/app/modal-components/add-license-key/add-license-key.component';
 import { AddTicketComponent } from 'src/app/modal-components/add-ticket/add-ticket.component';
 import { AppointmentDetailMonthComponent } from 'src/app/modal-components/appointment-detail-month/appointment-detail-month.component';
@@ -36,6 +39,7 @@ import { SelectLanguageComponent } from 'src/app/modal-components/select-languag
 import { SharePrescriptionErrorComponent } from 'src/app/modal-components/share-prescription-error/share-prescription-error.component';
 import { SharePrescriptionSuccessComponent } from 'src/app/modal-components/share-prescription-success/share-prescription-success.component';
 import { SharePrescriptionComponent } from 'src/app/modal-components/share-prescription/share-prescription.component';
+import { MobilabBookingConfirmComponent, MobilabBookingConfirmData } from 'src/app/modal-components/mobilab-booking-confirm/mobilab-booking-confirm.component';
 import { SubSectionsComponent } from 'src/app/modal-components/sub-sections/sub-sections.component';
 import { UploadMindmapJsonComponent } from 'src/app/modal-components/upload-mindmap-json/upload-mindmap-json.component';
 import { VcallOverlayComponent } from 'src/app/modal-components/vcall-overlay/vcall-overlay.component';
@@ -196,6 +200,39 @@ export class CoreService {
   }
 
   /**
+  * Open the Mobilab lab test booking confirmation modal (shown before Share prescription)
+  * @param {MobilabBookingConfirmData} data - Tests and facility to book
+  * @return {Observable<boolean>} - true when the doctor confirms the booking
+  */
+  openMobilabBookingConfirmModal(data: MobilabBookingConfirmData): Observable<any> {
+    const dialogRef = this.dialog.open(MobilabBookingConfirmComponent, { panelClass: 'modal-md', data, hasBackdrop: true, disableClose: true });
+    return dialogRef.afterClosed();
+  }
+
+  /**
+   * Turn (IS_TURN_SERVER) only: optional doctor intake-satisfaction feedback, shown after a
+   * prescription is first shared and before the success modal. Emits when the doctor submits or
+   * cancels (true = saved, false = skipped). On other servers it emits straight away without opening.
+   * @param {DoctorIntakeFeedbackDialogData} data - Visit, patient and doctor uuids
+   * @return {Observable<boolean>} - Emits when the doctor may continue
+   */
+  openDoctorIntakeFeedbackModal(data: DoctorIntakeFeedbackDialogData): Observable<boolean | undefined> {
+    if (!environment.isTurnServer) {
+      return of(true);
+    }
+    const dialogRef = this.dialog.open<DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData, boolean>(DoctorIntakeFeedbackComponent, {
+      panelClass: "modal-md",
+      width: "720px",
+      maxWidth: "92vw",
+      maxHeight: "92vh",
+      data,
+      hasBackdrop: true,
+      disableClose: true,
+    });
+    return dialogRef.afterClosed();
+  }
+
+  /**
    * Open prescription share success modal
    * @param {any} data - Optional dialog data (e.g., { isReferral: boolean })
    * @return {Observable<any>} - Dialog result
@@ -249,7 +286,10 @@ export class CoreService {
    * @return {Observable<any>} - Dialog result
    */
   openVisitPrescriptionModal(data: { uuid: string }): Observable<any> {
-    const dialogRef = this.dialog.open(LibPresciptionComponent, {
+    // Turn (IS_TURN_SERVER): use the webapp's own prescription view (shows the OpenMRS ID, Turn
+    // header rules). Other servers keep the lib-presciption component.
+    const component: any = environment.isTurnServer ? ViewVisitPrescriptionComponent : LibPresciptionComponent;
+    const dialogRef = this.dialog.open(component, {
       panelClass: "modal-lg",
       data,
       hasBackdrop: true,
