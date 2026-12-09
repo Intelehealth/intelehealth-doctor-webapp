@@ -11,7 +11,8 @@ import { AnalyticsService } from 'src/app/services/analytics.service';
 import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper.service';
 import {
   ComplaintDetail, DetailRow, DocItem, NavGroup, Patient, PastVisit,
-  SectionNavItem, SymptomGroup, TimelineGroup, VitalCell
+  SectionNavItem, SymptomGroup, TimelineGroup, VitalCell,
+  ImageItem,
 } from './visit-summary-v2.models';
 import { CurrentVisitData, VisitSummaryV2Service } from './visit-summary-v2.service';
 import { MindmapService } from 'src/app/services/mindmap.service';
@@ -119,7 +120,7 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
   vitals: VitalCell[] = [];
   diagnostics: VitalCell[] = [];
   generalExams: DetailRow[] = [];
-  eyeImages: string[] = [];
+  eyeImages: ImageItem[] = [];
   abdomenFindings: string[] = [];
   additionalNote = '';
   documents: DocItem[] = [];

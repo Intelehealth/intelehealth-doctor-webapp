@@ -573,7 +573,9 @@ export interface DiagnosisModel {
 export interface DocImagesModel {
   src: string,
   section: string,
-  base64?: string
+  base64?: string,
+  /** Shown in the image preview's top bar (e.g. the image obs comment). */
+  comment?: string
 }
 
 export interface SocketUserModel {

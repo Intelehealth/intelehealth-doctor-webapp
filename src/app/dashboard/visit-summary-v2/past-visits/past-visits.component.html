@@ -128,7 +128,7 @@
           <span class="vs2-detail-label">Eye images</span>
           <div class="vs2-thumb-row">
             <div class="vs2-thumb" *ngFor="let img of visit.eyeImages; let i = index" (click)="previewEyeImages(i)">
-              <img [src]="img" alt="" onerror="this.style.display='none'" />
+              <img [src]="img.src" alt="" onerror="this.style.display='none'" />
             </div>
           </div>
         </div>

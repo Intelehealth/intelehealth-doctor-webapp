@@ -1245,7 +1245,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     this.diagnosisService.getObs(visit.patient.uuid, conceptIds.conceptPhysicalExamination).subscribe((response: ObsApiResponseModel) => {
       response.results.forEach((obs: ObsModel) => {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
-          const data = { src: `${this.baseURL}/obs/${obs.uuid}/value`, section: obs.comment };
+          const data = { src: `${this.baseURL}/obs/${obs.uuid}/value`, section: obs.comment, comment: obs.comment };
           this.eyeImages.push(data);
         }
       });
@@ -1274,7 +1274,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     this.diagnosisService.getObs(visit.patient.uuid, conceptIds.conceptAdditionlDocument).subscribe((response: ObsApiResponseModel) => {
       response.results.forEach((obs: ObsModel) => {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
-          const data = { src: `${this.baseURL}/obs/${obs.uuid}/value`, section: obs.comment };
+          const data = { src: `${this.baseURL}/obs/${obs.uuid}/value`, section: obs.comment, comment: obs.comment };
           this.additionalDocs.push(data);
         }
       });

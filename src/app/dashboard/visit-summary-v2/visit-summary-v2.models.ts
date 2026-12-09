@@ -37,6 +37,14 @@ export interface DocItem {
   type: 'image' | 'pdf';
   name?: string;
   src?: string;
+  /** Image obs comment, shown in the image preview. */
+  comment?: string;
+}
+
+/** An image obs: its link and comment (shown in the image preview). */
+export interface ImageItem {
+  src: string;
+  comment?: string;
 }
 
 export interface PrescriptionData {
@@ -70,7 +78,7 @@ export interface PastVisit {
   diagnostics: VitalCell[];
   generalExams: DetailRow[];
   abdomenFindings: string[];
-  eyeImages: string[];
+  eyeImages: ImageItem[];
   documents: DocItem[];
 }
 
