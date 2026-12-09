@@ -15,6 +15,7 @@ on:
 
 jobs:
   set-matrix:
+    if: github.ref == 'refs/heads/ap_production_master'
     runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.set.outputs.targets }}
