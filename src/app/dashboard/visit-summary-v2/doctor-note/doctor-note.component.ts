@@ -7,6 +7,7 @@ import { isNcdEligible } from '../../ncd-screening/ncd-screening.model';
 import { AbdmService } from 'src/app/abdm/abdm.service';
 import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 import { environment } from 'src/environments/environment';
+import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
 import { getCacheData, isFeaturePresent, isNamcoDoctor } from 'src/app/utils/utility-functions';
 import { FOLLOW_UP_TYPE_TELEMEDICINE, FOLLOW_UP_TYPES } from '../specialist-doctor-note/specialist-doctor-note.constants';
 import { PatientModel, VisitModel } from 'src/app/model/model';
@@ -286,7 +287,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   }
 
   buildDdxNotes(): string {
-    return [this.ayuNoteValue, ...this.outcomeNotes.map(n => n.value)]
+    return [this.ayuNoteValue, ...this.outcomeNotes.map(n => stripAiNotePrefix(n?.value))]
       .map(v => String(v || '').trim())
       .filter(Boolean)
       .join('\n');

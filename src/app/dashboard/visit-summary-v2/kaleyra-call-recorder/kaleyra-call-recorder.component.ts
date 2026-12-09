@@ -8,7 +8,7 @@ import { isVoiceTranscriptEnabled } from 'src/app/utils/voice-transcript';
 import { VisitSummaryV2Service } from '../visit-summary-v2.service';
 import { KaleyraCallContext } from '../visit-summary-v2.models';
 
-export type KaleyraRecorderPhase = 'ready' | 'recording' | 'paused';
+export type KaleyraRecorderPhase = 'ready' | 'starting' | 'recording' | 'paused';
 
 @Component({
   selector: 'app-kaleyra-call-recorder',
@@ -51,7 +51,8 @@ export class KaleyraCallRecorderComponent implements OnInit, OnDestroy {
   }
 
   start(): void {
-    if (!this.call || this.phase !== 'ready') return;
+    if (!this.call || (this.phase !== 'ready' && this.phase !== 'starting')) return;
+    this.phase = 'starting';
     this.elapsedSec = 0;
     this.recorder.start({
       visitUuid: this.call.visitUuid,
@@ -70,7 +71,7 @@ export class KaleyraCallRecorderComponent implements OnInit, OnDestroy {
   }
 
   confirmStop(): void {
-    if (this.phase === 'ready' || this.stopping) return;
+    if (this.phase === 'ready' || this.phase === 'starting' || this.stopping) return;
     this.coreService.openConfirmationDialog({
       confirmationMsg: 'Stop recording this call? The recording will be sent for transcription and cannot be resumed.',
       cancelBtnText: 'Cancel',

@@ -630,3 +630,10 @@
     }
   }
 }
+mat-dialog-content { position: relative; }
+.rec-indicator { position: absolute; top: 10px; left: 10px; z-index: 50; padding: 6px 12px; border-radius: 10px; background: rgba(255, 245, 245, 0.95); border: 2px solid #e53935; color: #7f1d1d; font-size: 13px; pointer-events: none; }
+.rec-indicator-head { display: flex; align-items: center; gap: 8px; }
+.rec-indicator-title { font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #b71c1c; }
+.rec-indicator-dot { width: 12px; height: 12px; border-radius: 50%; background: #e53935; animation: rec-indicator-pulse 1.2s ease-in-out infinite; }
+.rec-indicator-sub { margin-top: 2px; font-size: 12px; }
+@keyframes rec-indicator-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
