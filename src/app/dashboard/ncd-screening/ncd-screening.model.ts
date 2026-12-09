@@ -1,5 +1,6 @@
 import { EncounterModel, ObsModel } from 'src/app/model/model';
 import { conceptIds, visitTypes } from 'src/config/constant';
+import { environment } from 'src/environments/environment';
 
 /** CBAC (Community Based Assessment Checklist) maximum score. */
 export const CBAC_MAX_SCORE = 11;
@@ -20,17 +21,22 @@ export interface NcdConditionCheck {
   status: NcdEligibilityStatus;
 }
 
+/** A medicine photo taken during NCD screening (Physical Examination image obs in the NCD Screening encounter). */
+export interface NcdPhoto {
+  src: string;
+  caption: string;
+}
+
 export interface NcdScreening {
   /** Diabetes / Hypertension confirmation, from the NCD Screening Outcome conditions. */
   conditionChecks: NcdConditionCheck[];
-  /** Overall outcome, e.g. "Eligible for camp". */
   outcome: string;
   cbacScore: number | null;
   cbacMaxScore: number;
   cbacHighRisk: boolean;
-  /** Consent + eligibility questions (pregnancy, multimorbidity, known case, urgent symptoms). */
   screeningQuestions: NcdQuestionRow[];
   cbacQuestions: NcdQuestionRow[];
+  medicinePhotos: NcdPhoto[];
 }
 
 /** Eligibility JSON keys, in display order, with the question shown to the doctor. */
@@ -46,15 +52,33 @@ const CONDITIONS: { label: string; match: RegExp }[] = [
   { label: 'Hypertension Confirmation', match: /hypertens|\bhtn\b/i }
 ];
 
+/** The encounter is an NCD Screening encounter. */
+export function isNcdScreeningEncounter(encounter: EncounterModel | undefined): boolean {
+  return encounter?.encounterType?.display === visitTypes.NCD_SCREENING;
+}
+
+/**
+ * Uuids of the NCD medicine photos in a visit: Physical Examination image obs saved in an NCD
+ * Screening encounter. Used to keep them out of the Physical Examination images.
+ */
+export function ncdPhotoObsUuids(encounters: EncounterModel[] = []): Set<string> {
+  const uuids = new Set<string>();
+  (encounters || []).filter(isNcdScreeningEncounter).forEach(e => (e.obs || [])
+    .filter(o => o?.concept?.uuid === conceptIds.conceptPhysicalExamination && !!o.uuid)
+    .forEach(o => uuids.add(o.uuid)));
+  return uuids;
+}
+
 /**
  * Build the NCD Screening summary from a visit's encounters — the latest "NCD Screening"
  * encounter recorded by the health worker app.
  * @param {EncounterModel[]} encounters - Visit encounters
+ * @param {string} baseURL - OpenMRS REST base URL, for the medicine photo links
  * @return {NcdScreening | null} - null when the visit has no NCD Screening encounter
  */
-export function parseNcdScreening(encounters: EncounterModel[] = []): NcdScreening | null {
+export function parseNcdScreening(encounters: EncounterModel[] = [], baseURL: string = environment.baseURL): NcdScreening | null {
   const encounter = (encounters || [])
-    .filter(e => e?.encounterType?.display === visitTypes.NCD_SCREENING)
+    .filter(isNcdScreeningEncounter)
     .sort((a, b) => toTime(b.encounterDatetime) - toTime(a.encounterDatetime))[0];
   if (!encounter) { return null; }
 
@@ -73,8 +97,30 @@ export function parseNcdScreening(encounters: EncounterModel[] = []): NcdScreeni
     cbacMaxScore: CBAC_MAX_SCORE,
     cbacHighRisk: cbacScore !== null && cbacScore > CBAC_HIGH_RISK_THRESHOLD,
     screeningQuestions: buildScreeningQuestions(consentObs, eligibility),
-    cbacQuestions: buildCbacQuestions(cbac)
+    cbacQuestions: buildCbacQuestions(cbac),
+    medicinePhotos: buildMedicinePhotos(obs, baseURL)
   };
+}
+
+/**
+ * The visit's NCD screening found the patient eligible for Diabetes or Hypertension. The Mobilab
+ * Test section is only for these patients; everyone else gets the Investigations section.
+ * @param {EncounterModel[]} encounters - Visit encounters
+ * @return {boolean} - false when there is no NCD screening, no outcome, or neither condition
+ */
+export function isNcdEligible(encounters: EncounterModel[] = []): boolean {
+  return (parseNcdScreening(encounters)?.conditionChecks || []).some(c => c.status === 'eligible');
+}
+
+/** Physical Examination image obs of the NCD encounter; the caption is the comment after its "…:" label. */
+function buildMedicinePhotos(obs: ObsModel[], baseURL: string): NcdPhoto[] {
+  return obs
+    .filter(o => o?.concept?.uuid === conceptIds.conceptPhysicalExamination && !!o.uuid)
+    .map(o => {
+      const comment = text(o.comment);
+      const i = comment.indexOf(':');
+      return { src: `${baseURL}/obs/${o.uuid}/value`, caption: (i >= 0 ? comment.slice(i + 1) : comment).trim() };
+    });
 }
 
 function buildConditionChecks(outcome: any): NcdConditionCheck[] {

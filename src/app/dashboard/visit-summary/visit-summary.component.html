@@ -2069,7 +2069,7 @@
                     <div class="intel-accordion-title" data-test-id="divAccordionTitleInvestigations">
                       <img src="assets/svgs/test.svg" alt="" width="44px" data-test-id="imgInvestigations" />
                       <h6 class="mb-0 ml-2" data-test-id="divAccordionTitleInvestigations">
-                        {{ (appConfigService?.mobilab_section ? "Test" : "Investigations") | translate }}
+                        {{ (mobilabTestEnabled ? "Test" : "Investigations") | translate }}
                       </h6>
                     </div>
                   </mat-panel-title>
@@ -2077,7 +2077,7 @@
                 </mat-expansion-panel-header>
                 <!-- Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations -->
                 <app-mobilab-test
-                  *ngIf="appConfigService?.mobilab_section; else investigationsBody"
+                  *ngIf="mobilabTestEnabled; else investigationsBody"
                   [patientUuid]="visit?.patient?.uuid"
                   [encounterUuid]="visitNotePresent?.uuid"
                   [tests]="tests"
