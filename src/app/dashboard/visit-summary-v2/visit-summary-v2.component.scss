@@ -2477,6 +2477,7 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
 .vs2-share-row {
   display: flex;
   justify-content: flex-start;
+  gap: 12px;
   margin-top: 16px;
 }
 

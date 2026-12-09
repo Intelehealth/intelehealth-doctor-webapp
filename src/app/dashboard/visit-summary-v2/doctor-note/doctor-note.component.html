@@ -906,4 +906,7 @@
   <button class="vs2-btn-primary" (click)="sharePrescription()">
     {{ prescriptionShared ? 'Update Prescription' : 'Share Prescription' }}
   </button>
+  <button class="vs2-btn-primary" *ngIf="isNasBrand && (prescriptionShared || visitReferred)" (click)="viewPrescription()" data-test-id="btnViewPrescription">
+    View Prescription
+  </button>
 </div>

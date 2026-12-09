@@ -72,10 +72,12 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   readonly adviceBundles = ADVICE_BUNDLES;
   readonly facilityOptions = FACILITY_OPTIONS;
   readonly referralPriorities = REFERRAL_PRIORITIES;
+  /** The View Prescription button is shown only on NAS. */
+  readonly isNasBrand = environment.brandName === 'NAS';
 
-  spokenToPatient: boolean  = null;
+  spokenToPatient: boolean | null = null;
   patientInteractionUuid = '';
-  prescriptionShared = false;
+  prescriptionShared: boolean = false;
   savingPatientInteraction = false;
   savedSpokenToPatient: boolean | null = null;
   ayuQuestionsExpanded = false;
@@ -1053,6 +1055,11 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       this.followUpTime = null;
       this.followUpReason = '';
     });
+  }
+
+  /** Opens the shared prescription (same view as V1's "View Prescription"). */
+  viewPrescription(): void {
+    this.coreService.openVisitPrescriptionModal({ uuid: this.visitUuid });
   }
 
   sharePrescription(): void {
