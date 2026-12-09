@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { AppConfigService } from 'src/app/services/app-config.service';
@@ -174,5 +175,50 @@ describe('AiNoteFlagDialogComponent', () => {
     voicedoc.sendFeedback.and.returnValue(throwError({ status: 400 }));
     component.reason = 'missing';
     expect(() => component.submit()).not.toThrow();
+  });
+});
+
+describe('AiNoteFlagDialogComponent template', () => {
+  let fixture: ComponentFixture<AiNoteFlagDialogComponent>;
+  let ref: { close: jasmine.Spy };
+  const q = (id: string): HTMLButtonElement => fixture.nativeElement.querySelector(`[data-test-id="${id}"]`);
+
+  beforeEach(async () => {
+    ref = { close: jasmine.createSpy('close') };
+    await TestBed.configureTestingModule({
+      imports: [AiNoteFlagDialogComponent, NoopAnimationsModule],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { visitUuid: 'v1', noteObsUuid: 'obs1' } },
+        { provide: MatDialogRef, useValue: ref },
+        { provide: VoicedocService, useValue: jasmine.createSpyObj('VoicedocService', ['sendFeedback']) },
+        { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['success', 'error']) }
+      ]
+    }).compileComponents();
+    fixture = TestBed.createComponent(AiNoteFlagDialogComponent);
+    fixture.detectChanges();
+  });
+
+  it('uses the standard modal classes', () => {
+    expect(fixture.nativeElement.querySelector('.intel-con-modal')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.modal-con h6')).toBeTruthy();
+    expect(q('btnAiFlagCancel').classList).toContain('modal-btn');
+    expect(q('btnAiFlagCancel').classList).toContain('white-btn');
+    expect(q('btnAiFlagSubmit').classList).toContain('modal-btn');
+    expect(q('btnAiFlagSubmit').classList).toContain('blue-btn');
+  });
+
+  it('keeps Submit disabled until a reason is chosen', () => {
+    expect(q('btnAiFlagSubmit').disabled).toBeTrue();
+    fixture.componentInstance.reason = 'not_said';
+    fixture.detectChanges();
+    expect(q('btnAiFlagSubmit').disabled).toBeFalse();
+  });
+
+  it('closes with false from the close button and Cancel', () => {
+    q('btnAiFlagClose').click();
+    expect(ref.close).toHaveBeenCalledWith(false);
+    ref.close.calls.reset();
+    q('btnAiFlagCancel').click();
+    expect(ref.close).toHaveBeenCalledWith(false);
   });
 });

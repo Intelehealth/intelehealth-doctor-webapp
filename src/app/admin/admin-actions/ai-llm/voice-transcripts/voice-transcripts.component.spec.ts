@@ -120,8 +120,25 @@ describe('VoiceTranscriptsComponent', () => {
     expect(text).toContain('01:05');
     expect(text).toContain('6/6');
     expect(text).toContain('(1 failed)');
+    const headerText = fixture.nativeElement.querySelector('[data-test-id="rowVoiceTranscriptAttemptHeader"]').textContent;
+    ['Attempt time', 'Health worker', 'Duration', 'Chunks', 'Status'].forEach(label => expect(headerText).toContain(label));
+    const toggle = fixture.nativeElement.querySelector('[data-test-id="btnToggleVisitGroup"]');
+    expect(toggle.getAttribute('aria-label')).toBe('Collapse attempts');
     fixture.nativeElement.querySelector('[data-test-id="linkViewVoiceTranscript"]').click();
     expect(dialog.open).toHaveBeenCalledWith(VoiceTranscriptDetailComponent, jasmine.objectContaining({ data: { id: 't0', item } }));
+  });
+
+  it('shows "-" placeholders for missing attempt values and an expand label when collapsed', () => {
+    setup();
+    const item = { ...makeItem(0), chwName: null, durationSec: null, startedAt: null } as any;
+    voicedoc.listVisitGroups.and.returnValue(listResponse([item], 1));
+    create();
+    const toggle = fixture.nativeElement.querySelector('[data-test-id="btnToggleVisitGroup"]');
+    expect(toggle.getAttribute('aria-label')).toBe('Expand attempts');
+    toggle.click();
+    fixture.detectChanges();
+    const cells = Array.from(fixture.nativeElement.querySelectorAll('[data-test-id="rowVoiceTranscriptAttempt"] td')).map((c: HTMLElement) => c.textContent.trim());
+    expect(cells.slice(0, 3)).toEqual(['-', '-', '-']);
   });
 
   it('requests groupBy visit data and tolerates empty, missing and malformed groups', () => {

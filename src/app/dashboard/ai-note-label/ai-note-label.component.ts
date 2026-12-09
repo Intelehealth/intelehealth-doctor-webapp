@@ -40,7 +40,8 @@ export class AiNoteLabelComponent {
   flag(): void {
     if (!this.canSend) return;
     this.dialog.open(AiNoteFlagDialogComponent, {
-      width: '440px',
+      panelClass: ['modal-md', 'ai-note-flag-panel'],
+      width: '480px',
       data: { visitUuid: this.visitUuid, noteObsUuid: this.obsUuid || undefined }
     });
   }

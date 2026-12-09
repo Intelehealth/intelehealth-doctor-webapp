@@ -82,10 +82,26 @@ describe('VoiceTranscriptDetailComponent', () => {
     ] } }));
     const rows = fixture.nativeElement.querySelectorAll('[data-test-id="voiceTranscriptFeedbackRow"]');
     expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('flag');
-    expect(rows[0].textContent).toContain('not_said');
+    expect(rows[0].textContent).toContain('Flagged');
     expect(rows[0].textContent).toContain('Patient never said this');
-    expect(rows[1].textContent).toContain('helpful');
+    expect(rows[0].textContent).not.toContain('not_said');
+    expect(rows[0].querySelector('[data-test-id="voiceTranscriptFeedbackRating"]').classList).toContain('rating-flag');
+    expect(rows[0].textContent).toContain('Patient never said this');
+    expect(rows[1].textContent).toContain('Helpful');
+    expect(rows[1].querySelector('[data-test-id="voiceTranscriptFeedbackRating"]').classList).toContain('rating-helpful');
+    expect(rows[1].querySelector('[data-test-id="voiceTranscriptFeedbackReason"]')).toBeNull();
+  });
+
+  it('falls back to raw or "-" for unknown or missing rating and reason', () => {
+    create(of({ success: true, data: { ...detail, feedback: [
+      { id: 'f3', rating: 'weird', reason: 'custom_reason', comment: null, userUuid: null, createdAt: null },
+      { id: 'f4', rating: null, reason: 42, comment: null, userUuid: null, createdAt: null }
+    ] } }));
+    const rows = fixture.nativeElement.querySelectorAll('[data-test-id="voiceTranscriptFeedbackRow"]');
+    expect(rows[0].textContent).toContain('weird');
+    expect(rows[0].textContent).toContain('custom_reason');
+    expect(rows[1].querySelector('[data-test-id="voiceTranscriptFeedbackRating"]').textContent.trim()).toBe('-');
+    expect(rows[1].querySelector('[data-test-id="voiceTranscriptFeedbackReason"]')).toBeNull();
   });
 
   it('shows no feedback block when feedback is missing or not an array', () => {

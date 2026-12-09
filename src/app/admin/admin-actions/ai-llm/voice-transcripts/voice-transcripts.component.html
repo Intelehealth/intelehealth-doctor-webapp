@@ -36,7 +36,7 @@
               <ng-container matColumnDef="expand">
                 <th mat-header-cell *matHeaderCellDef></th>
                 <td mat-cell *matCellDef="let element">
-                  <button type="button" class="refresh-btn" (click)="toggleGroup(element)" [attr.aria-expanded]="isExpanded(element)" data-test-id="btnToggleVisitGroup">
+                  <button type="button" class="expand-btn" (click)="toggleGroup(element)" [attr.aria-expanded]="isExpanded(element)" [attr.aria-label]="(isExpanded(element) ? 'Collapse attempts' : 'Expand attempts') | translate" data-test-id="btnToggleVisitGroup">
                     <mat-icon>{{ isExpanded(element) ? "expand_less" : "expand_more" }}</mat-icon>
                   </button>
                 </td>
@@ -73,18 +73,30 @@
               <ng-container matColumnDef="detail">
                 <td mat-cell *matCellDef="let element" [attr.colspan]="displayedColumns.length" class="attempts-cell">
                   <table class="attempts-table" *ngIf="isExpanded(element)" data-test-id="tableVisitAttempts">
-                    <tr *ngFor="let attempt of element.items" data-test-id="rowVoiceTranscriptAttempt">
-                      <td>{{ validDate(attempt.startedAt) ? (attempt.startedAt | date : "dd MMM, yyyy h:mm a") : "-" }}</td>
-                      <td>{{ attempt.chwName || "-" }}</td>
-                      <td>{{ duration(attempt.durationSec) }}</td>
-                      <td>
-                        {{ attempt.chunksUploaded ?? 0 }}/{{ attempt.chunksReceived ?? 0 }}
-                        <span class="text-danger sub-text" *ngIf="attempt.chunksFailed > 0">({{ attempt.chunksFailed }} {{ "failed" | translate }})</span>
-                      </td>
-                      <td><span class="status-chip" [ngClass]="'status-' + attempt.status">{{ attempt.status | translate }}</span></td>
-                      <td><a href="javascript:void(0)" class="view-link" (click)="openDetail(attempt)" data-test-id="linkViewVoiceTranscript">{{ "View" | translate }}</a></td>
-                    </tr>
-                    <tr *ngIf="!element.items.length"><td data-test-id="txtNoAttempts">{{ "No attempts." | translate }}</td></tr>
+                    <thead>
+                      <tr data-test-id="rowVoiceTranscriptAttemptHeader">
+                        <th>{{ "Attempt time" | translate }}</th>
+                        <th>{{ "Health worker" | translate }}</th>
+                        <th>{{ "Duration" | translate }}</th>
+                        <th>{{ "Chunks" | translate }}</th>
+                        <th>{{ "Status" | translate }}</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let attempt of element.items" data-test-id="rowVoiceTranscriptAttempt">
+                        <td>{{ validDate(attempt.startedAt) ? (attempt.startedAt | date : "dd MMM, yyyy h:mm a") : "-" }}</td>
+                        <td [class.na]="!attempt.chwName">{{ attempt.chwName || "-" }}</td>
+                        <td [class.na]="duration(attempt.durationSec) === '-'">{{ duration(attempt.durationSec) }}</td>
+                        <td>
+                          {{ attempt.chunksUploaded ?? 0 }}/{{ attempt.chunksReceived ?? 0 }}
+                          <span class="text-danger sub-text" *ngIf="attempt.chunksFailed > 0">({{ attempt.chunksFailed }} {{ "failed" | translate }})</span>
+                        </td>
+                        <td><span class="status-chip" [ngClass]="'status-' + attempt.status">{{ attempt.status | translate }}</span></td>
+                        <td><a href="javascript:void(0)" class="view-link" (click)="openDetail(attempt)" data-test-id="linkViewVoiceTranscript">{{ "View" | translate }}</a></td>
+                      </tr>
+                      <tr *ngIf="!element.items.length"><td colspan="6" data-test-id="txtNoAttempts">{{ "No attempts." | translate }}</td></tr>
+                    </tbody>
                   </table>
                 </td>
               </ng-container>

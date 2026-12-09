@@ -15,6 +15,7 @@ import {
   stringifyJson,
   summarizeChunkLevels,
   SummarySection,
+  VOICE_FEEDBACK_REASONS,
   VOICE_TRANSCRIPT_SOURCE_LABELS
 } from "src/app/utils/voice-transcript";
 
@@ -113,6 +114,21 @@ export class VoiceTranscriptDetailComponent implements OnInit, OnDestroy {
   get feedbackRows(): VoicedocFeedbackRow[] {
     const rows = this.full?.feedback;
     return Array.isArray(rows) ? rows.filter(r => !!r && typeof r === "object") : [];
+  }
+
+  ratingKey(rating: unknown): string {
+    return rating === "flag" || rating === "helpful" ? rating : "other";
+  }
+
+  ratingLabel(rating: unknown): string {
+    if (rating === "flag") return "Flagged";
+    if (rating === "helpful") return "Helpful";
+    return typeof rating === "string" && rating.trim() ? rating : "-";
+  }
+
+  reasonLabel(reason: unknown): string {
+    if (typeof reason !== "string" || !reason.trim()) return "";
+    return VOICE_FEEDBACK_REASONS.find(r => r.value === reason)?.label ?? reason;
   }
 
   validDate(value: unknown): boolean {
