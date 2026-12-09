@@ -1,7 +1,8 @@
 /**
  * Reversible masking of a visit uuid, used as the Mobilab booking id so Mobilab never sees our
- * real visit id. The 16 uuid bytes are XOR-ed with a fixed key and written as URL-safe base64
- * (22 chars), prefixed with "IH-". decodeVisitId() turns it back into the visit uuid.
+ * real visit id. The 16 uuid bytes are XOR-ed with a fixed key and written back in the uuid layout,
+ * prefixed with "IH-": "IH-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" (looks like a uuid, isn't the visit's).
+ * decodeVisitId() turns it back into the visit uuid.
  *
  * The key comes from MOBILAB_VISIT_ID_KEY in .env (environment.mobilabVisitIdKey). It keeps the key
  * out of git and lets each server use its own, but it still ships in the webapp bundle: this is
@@ -10,6 +11,11 @@
 import { environment } from 'src/environments/environment';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** "IH-<masked uuid>" with an optional "-<n>" suffix (2nd, 3rd booking of a visit). */
+const MASKED_ID_RE = /^IH-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-\d+)?$/i;
+
+/** Prefix that marks a booking id as ours: "IH-<masked id>". */
+export const VISIT_ID_PREFIX = 'IH-';
 
 /** The masking key; throws when it isn't configured (an empty key would leave the uuid unmasked). */
 function visitIdKey(): string {
@@ -25,49 +31,54 @@ function xorWithKey(bytes: number[]): number[] {
   return bytes.map((b, i) => b ^ key.charCodeAt(i % key.length));
 }
 
-/** Prefix that marks a booking id as ours: "IH-<masked id>". */
-export const VISIT_ID_PREFIX = 'IH-';
+/** 16 bytes → "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx". */
+function toUuid(bytes: number[]): string {
+  const hex = bytes.map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** "xxxxxxxx-xxxx-…" → its 16 bytes. */
+function fromUuid(uuid: string): number[] {
+  return uuid.replace(/-/g, '').match(/../g)!.map(h => parseInt(h, 16));
+}
 
 /**
- * Visit uuid → masked id, e.g. "66c24881-230a-4629-a177-d2e2e5dbbdfc" → "IH-" + 22 URL-safe characters.
+ * Visit uuid → masked id, e.g. "66c24881-230a-4629-a177-d2e2e5dbbdfc" → "IH-599ccfb0-dddc-4819-9378-8a68e50a7844".
  * @param {string} uuid - Visit uuid
  * @return {string} - Masked id; throws when the value isn't a uuid
  */
 export function encodeVisitId(uuid: string): string {
   const value = `${uuid ?? ''}`.trim();
   if (!UUID_RE.test(value)) { throw new Error(`Not a visit uuid: ${uuid}`); }
-  const bytes = value.replace(/-/g, '').match(/../g)!.map(h => parseInt(h, 16));
-  return VISIT_ID_PREFIX + btoa(String.fromCharCode(...xorWithKey(bytes)))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return VISIT_ID_PREFIX + toUuid(xorWithKey(fromUuid(value)));
 }
 
 /**
- * Masked id → visit uuid. Accepts a booking id with a "-<n>" suffix (2nd, 3rd booking of a visit),
- * and ids with or without the "IH-" prefix (bookings made before the prefix was added have none).
+ * Masked id → visit uuid. Accepts a booking id with a "-<n>" suffix (2nd, 3rd booking of a visit).
+ * Also decodes the older base64 ids ("IH-GLWfFq2sKTz1x_Zz0HHo1A", with or without "IH-") of
+ * bookings made before the uuid layout.
  * @param {string} code - Masked id or booking id
  * @return {string | null} - Visit uuid, or null when the value can't be decoded
  */
 export function decodeVisitId(code: string): string | null {
   const raw = `${code ?? ''}`.trim();
   visitIdKey(); // a missing key is a setup error, not an undecodable id
-  // An old unprefixed id can itself start with "IH-", so fall back to the whole value
-  if (raw.startsWith(VISIT_ID_PREFIX)) {
-    return decodeMaskedId(raw.slice(VISIT_ID_PREFIX.length)) ?? decodeMaskedId(raw);
-  }
-  return decodeMaskedId(raw);
+  const match = raw.match(MASKED_ID_RE);
+  if (match) { return toUuid(xorWithKey(fromUuid(match[1]))); }
+  // Older base64 id; an unprefixed one can itself start with "IH-", so fall back to the whole value
+  return raw.startsWith(VISIT_ID_PREFIX)
+    ? decodeBase64Id(raw.slice(VISIT_ID_PREFIX.length)) ?? decodeBase64Id(raw)
+    : decodeBase64Id(raw);
 }
 
-/** Decodes "<22-char masked id>" or "<22-char masked id>-<n>" (no prefix). */
-function decodeMaskedId(raw: string): string | null {
-  // The masked id is always 22 chars, so anything longer is "<id>-<n>" (the id may itself contain "-")
+/** Older format: "<22-char base64 id>" or "<22-char base64 id>-<n>" (no prefix). */
+function decodeBase64Id(raw: string): string | null {
+  // The base64 id is always 22 chars, so anything longer is "<id>-<n>" (the id may itself contain "-")
   const value = raw.length > 22 ? raw.replace(/-\d+$/, '') : raw;
   if (value.length !== 22) { return null; }
   try {
     const bin = atob(value.replace(/-/g, '+').replace(/_/g, '/') + '==');
-    if (bin.length !== 16) { return null; }
-    const hex = xorWithKey(Array.from(bin, c => c.charCodeAt(0)))
-      .map(b => b.toString(16).padStart(2, '0')).join('');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    return bin.length === 16 ? toUuid(xorWithKey(Array.from(bin, c => c.charCodeAt(0)))) : null;
   } catch {
     return null;
   }
