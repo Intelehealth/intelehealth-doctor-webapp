@@ -1,0 +1,14 @@
+node_modules
+dist
+.angular
+.git
+.github
+.vscode
+e2e
+*.md
+
+# Keep .env (the server's build config) but drop local variants, so
+# scripts/set-env.js cannot pick up a developer's .env.production.local etc.
+.env.*
+
+src/environments/environment.generated.ts
