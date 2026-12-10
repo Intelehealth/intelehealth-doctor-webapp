@@ -6,6 +6,8 @@ import { languages } from 'src/config/constant';
 import * as moment from 'moment';
 import { ReoportService } from 'src/app/services/report.service';
 import { environment } from 'src/environments/environment';
+import { CoreService } from 'src/app/services/core/core.service';
+import { ToastrService } from 'ngx-toastr';
 
 @Component({
   selector: 'app-reports',
@@ -55,7 +57,8 @@ export class ReportsComponent {
     { label: "Reason for call failure", key: "reason" },
   ];
   constructor(private pageTitleService: PageTitleService,
-    private translateService: TranslateService, private reportService: ReoportService) { }
+    private translateService: TranslateService, private reportService: ReoportService,
+    private modalService: CoreService, private toastr: ToastrService) { }
 
   ngOnInit(): void {
     this.translateService.use(getCacheData(false, languages.SELECTED_LANGUAGE));
@@ -92,11 +95,46 @@ export class ReportsComponent {
     return m.format('DD MMM, YYYY, h:mm a');
   }
 
+  /**
+  * Ask for a date range with the same Start date / End date popup as the other reports,
+  * then export the calls that started in that range.
+  */
   exportCallData() {
     if (!this.callData || this.callData.length === 0) {
       return;
     }
-    let newCallData = JSON.parse(JSON.stringify(this.callData));
+    this.modalService.openGenerateReportDialog({
+      reportId: 0,
+      title: 'List of WebRTC calls between two dates',
+      field1: 'Start date',
+      field2: 'End date',
+      field3: '',
+      cancelBtnText: 'Cancel',
+      confirmBtnText: 'Generate Report'
+    }).subscribe((res: any) => {
+      const startDate: string = res?.value?.field1;
+      const endDate: string = res?.value?.field2;
+      if (!startDate || !endDate) {
+        return;
+      }
+      // Times are shown in UTC (formatMixedDate), so filter on the same UTC calendar day.
+      const rows = this.callData.filter((call: any) => {
+        if (!call.start_time || call.start_time === 'NA') {
+          return false;
+        }
+        const day = moment.utc(call.start_time).format('YYYY-MM-DD');
+        return day >= startDate && day <= endDate;
+      });
+      if (rows.length === 0) {
+        this.toastr.warning(this.translateService.instant('No calls found between the selected dates'));
+        return;
+      }
+      this.downloadCallData(rows, `Webrtc Log ${startDate} to ${endDate}.csv`);
+    });
+  }
+
+  private downloadCallData(callData: any[], fileName: string) {
+    let newCallData = JSON.parse(JSON.stringify(callData));
     newCallData = newCallData.map(call => {
       return {
         ...call,
@@ -118,7 +156,7 @@ export class ReportsComponent {
     const url = window.URL.createObjectURL(blob);
 
     a.href = url;
-    a.download = 'Webrtc Log.csv';
+    a.download = fileName;
     a.click();
     window.URL.revokeObjectURL(url);
     a.remove();
