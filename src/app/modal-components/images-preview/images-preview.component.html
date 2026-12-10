@@ -7,6 +7,8 @@
   >
     <img src="assets/svgs/download-white.svg" alt="download" />
   </button>
+  <span class="modal-nav-comment" *ngIf="source[startIndex]?.comment" [title]="source[startIndex].comment"
+    data-test-id="previewImageComment">{{ source[startIndex].comment }}</span>
   <button
     mat-icon-button
     (click)="close(false)"

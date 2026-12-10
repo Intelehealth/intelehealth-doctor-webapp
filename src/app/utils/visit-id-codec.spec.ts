@@ -27,14 +27,19 @@ describe('visit-id-codec', () => {
     expect(encodeVisitId(uuid)).not.toBe(a);
   });
 
-  it('masks a visit uuid into "IH-" + 22 URL-safe characters that are not the uuid', () => {
+  it('masks a visit uuid into "IH-" + a uuid-shaped id that is not the uuid', () => {
     const code = encodeVisitId(uuid);
-    expect(code).toMatch(/^IH-[A-Za-z0-9_-]{22}$/);
-    expect(code).not.toContain('66c24881');
+    expect(code).toMatch(/^IH-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(code).not.toContain(uuid);
   });
 
-  it('still decodes old booking ids that have no "IH-" prefix', () => {
-    const old = encodeVisitId(uuid).slice(3);
+  it('still decodes the older base64 booking ids, with or without "IH-"', () => {
+    // How booking ids were made before the uuid layout: XOR-ed bytes as URL-safe base64
+    const key = env.mobilabVisitIdKey;
+    const bytes = uuid.replace(/-/g, '').match(/../g)!.map((h, i) => parseInt(h, 16) ^ key.charCodeAt(i % key.length));
+    const old = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(decodeVisitId(`IH-${old}`)).toBe(uuid);
+    expect(decodeVisitId(`IH-${old}-2`)).toBe(uuid);
     expect(decodeVisitId(old)).toBe(uuid);
     expect(decodeVisitId(`${old}-2`)).toBe(uuid);
   });
@@ -45,7 +50,7 @@ describe('visit-id-codec', () => {
     expect(decodeVisitId(`${encodeVisitId(uuid)}-12`)).toBe(uuid);
   });
 
-  it('round-trips many uuids, including ones whose code contains "-"', () => {
+  it('round-trips many uuids', () => {
     for (let i = 0; i < 200; i++) {
       const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
       const u = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;

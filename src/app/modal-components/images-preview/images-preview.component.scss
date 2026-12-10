@@ -15,6 +15,24 @@
   background-color: rgb(0,0,0,0.6);
 }
 
+/* Image comment, centred between the download and close buttons (absolute, so the buttons keep their places) */
+.modal-nav-comment {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 50%;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background-color: rgb(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .preview-con {
   .nav-icon {
     width: 100px;

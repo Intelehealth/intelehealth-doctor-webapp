@@ -1,7 +1,7 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, filter, finalize, switchMap, tap } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { doctorDetails, visitTypes } from 'src/config/constant';
 import { isNcdEligible } from '../../ncd-screening/ncd-screening.model';
 import { AbdmService } from 'src/app/abdm/abdm.service';
@@ -1076,28 +1076,28 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     }
     if (this.namcoReferral && !this.namcoReferral.validateForShare()) { return; }
     const namcoReferral = this.namcoReferral?.confirmedNamcoReferral || null;
-    const mobilab$ = this.mobilabEnabled
-      ? this.mobilabService.confirmAndBook(this.visit, this.tests)
-      : of({ proceed: true, tests: this.tests });
-    mobilab$.subscribe(({ proceed, tests }) => {
-      this.tests = tests; // booked tests are now marked (and may have new obs uuids)
-      if (!proceed) { return; }
-      // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
+    // Mobilab tests not booked yet: shown in the Share dialog, booked on its Confirm (one Confirm, like the NAMCO referral)
+    const mobilabBooking = this.mobilabEnabled ? this.mobilabService.pendingBooking(this.tests) : null;
+    // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
     // otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
     this.abdmService.resolveAbhaDetails(this.patientInfo, this.visit?.attributes);
     this.abdmHiTypes = [];
     this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(
       filter((hiTypes) => hiTypes !== null), // doctor closed the ABDM popup -> abort share
       tap((hiTypes) => this.abdmHiTypes = hiTypes),
-      switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ namcoReferral }))
+      switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ namcoReferral, mobilabBooking })),
+      switchMap((confirmed: boolean) => confirmed && mobilabBooking
+        ? this.mobilabService.book(this.visit, this.tests).pipe(
+          tap(tests => this.tests = tests), // booked tests are now marked (and may have new obs uuids)
+          map(() => true))
+        : of(confirmed))
     ).subscribe((confirmed: boolean) => {
-        if (!confirmed) { return; }
-        if (namcoReferral) {
-          this.referToNamco(namcoReferral);
-        } else {
-          this.completeVisitAndShare();
-        }
-      });
+      if (!confirmed) { return; }
+      if (namcoReferral) {
+        this.referToNamco(namcoReferral);
+      } else {
+        this.completeVisitAndShare();
+      }
     });
   }
 

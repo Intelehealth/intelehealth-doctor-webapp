@@ -50,12 +50,10 @@ interface PendingTest {
   obs: MobilabTestObs;
 }
 
-/** Result of the Share Prescription Mobilab step. */
-export interface MobilabShareStep<T extends MobilabTestObs = MobilabTestObs> {
-  /** false = the doctor went back: don't share. */
-  proceed: boolean;
-  /** The Test obs, with the newly booked ones marked (their uuid can change: OpenMRS re-saves an edited obs). */
-  tests: T[];
+/** The "Lab Test Booking" box of the Share prescription dialog: Mobilab tests not booked yet. */
+export interface MobilabBooking {
+  tests: string[];
+  facility: string;
 }
 
 /** Obs comment on a Test obs that has been booked: "MOBILAB_BOOKING:<booking id>". */
@@ -77,27 +75,35 @@ export class MobilabService {
   constructor(private http: HttpClient, private coreService: CoreService) { }
 
   /**
-  * Share Prescription step for Mobilab. When the doctor has picked tests from the Mobilab Test
-  * dropdown that aren't booked yet, a confirmation dialog opens: Go back stops the share, Confirm
-  * books those tests. Tests booked on an earlier share are skipped, so tests added later get their
-  * own booking on the next share. A failed booking never blocks the share: the doctor sees why
-  * and can try again or carry on without it.
+  * Mobilab tests picked from the Mobilab Test dropdown that aren't booked yet, for the "Lab Test
+  * Booking" box of the Share prescription dialog (one Confirm for the booking and the share, like
+  * the NAMCO referral). Tests booked on an earlier share are skipped, so tests added later get
+  * their own booking on the next share.
+  * @param {MobilabTestObs[]} tests - The visit's saved Test obs
+  * @return {MobilabBooking | null} - null when there is nothing to book
+  */
+  pendingBooking(tests: MobilabTestObs[]): MobilabBooking | null {
+    const pending = this.mobilabTests((tests || []).filter(t => !this.isBooked(t)));
+    if (!pending.length) { return null; }
+    return {
+      tests: Array.from(new Set(pending.map(t => t.name))),
+      facility: Array.from(new Set(pending.map(t => t.facility))).join(', ')
+    };
+  }
+
+  /**
+  * Book the pending Mobilab tests, after the doctor confirmed the Share prescription dialog. A
+  * failed booking never blocks the share: the doctor sees why and can try again or carry on.
   * @param {any} visit - The visit (uuid, patient.uuid)
   * @param {T[]} tests - The visit's saved Test obs
-  * @return {Observable<MobilabShareStep<T>>}
+  * @return {Observable<T[]>} - The Test obs, booked ones marked (their uuid can change: OpenMRS re-saves an edited obs)
   */
-  confirmAndBook<T extends MobilabTestObs>(visit: any, tests: T[]): Observable<MobilabShareStep<T>> {
+  book<T extends MobilabTestObs>(visit: any, tests: T[]): Observable<T[]> {
     const all = tests || [];
     const pending = this.mobilabTests(all.filter(t => !this.isBooked(t)));
-    if (!pending.length) { return of({ proceed: true, tests: all }); }
+    if (!pending.length) { return of(all); }
     const names = Array.from(new Set(pending.map(t => t.name)));
-    const facilities = Array.from(new Set(pending.map(t => t.facility)));
-    return this.coreService.openMobilabBookingConfirmModal({ tests: names, facility: facilities.join(', ') }).pipe(
-      tap((confirmed: boolean) => console.log('[Mobilab] booking dialog:', confirmed ? 'confirmed' : 'go back')),
-      switchMap((confirmed: boolean) => confirmed
-        ? this.bookWithRetry(visit?.uuid, visit?.patient?.uuid, all, pending, names)
-        : of({ proceed: false, tests: all }))
-    );
+    return this.bookWithRetry(visit?.uuid, visit?.patient?.uuid, all, pending, names);
   }
 
   /** The Test obs was already booked with Mobilab. */
@@ -106,19 +112,19 @@ export class MobilabService {
   }
 
   private bookWithRetry<T extends MobilabTestObs>(visitUuid: string, patientUuid: string, all: T[],
-    pending: PendingTest[], names: string[]): Observable<MobilabShareStep<T>> {
+    pending: PendingTest[], names: string[]): Observable<T[]> {
     return this.createBooking(visitUuid, patientUuid, names, all).pipe(
       switchMap(bookingId => this.markBooked(all, pending.map(p => p.obs), bookingId)),
       map(updated => {
         this.coreService.showToast('success', 'Mobilab lab test booking created', 'Lab tests booked', 'success-mobilab-booking-toast');
-        return { proceed: true, tests: updated };
+        return updated;
       }),
       catchError(err => this.coreService.openSharePrescriptionErrorModal({
         msg: `Lab test booking failed: ${this.bookingErrorMessage(err)} You can try again, or close this to continue without the booking.`,
         confirmBtnText: 'Try again'
       }).pipe(switchMap((retry: boolean) => retry
         ? this.bookWithRetry(visitUuid, patientUuid, all, pending, names)
-        : of({ proceed: true, tests: all }))))
+        : of(all))))
     );
   }
 

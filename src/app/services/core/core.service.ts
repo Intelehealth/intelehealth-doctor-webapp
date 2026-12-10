@@ -41,7 +41,6 @@ import { SelectLanguageComponent } from 'src/app/modal-components/select-languag
 import { SharePrescriptionErrorComponent } from 'src/app/modal-components/share-prescription-error/share-prescription-error.component';
 import { SharePrescriptionSuccessComponent } from 'src/app/modal-components/share-prescription-success/share-prescription-success.component';
 import { SharePrescriptionComponent } from 'src/app/modal-components/share-prescription/share-prescription.component';
-import { MobilabBookingConfirmComponent, MobilabBookingConfirmData } from 'src/app/modal-components/mobilab-booking-confirm/mobilab-booking-confirm.component';
 import { SubSectionsComponent } from 'src/app/modal-components/sub-sections/sub-sections.component';
 import { UploadMindmapJsonComponent } from 'src/app/modal-components/upload-mindmap-json/upload-mindmap-json.component';
 import { VcallOverlayComponent } from 'src/app/modal-components/vcall-overlay/vcall-overlay.component';
@@ -203,16 +202,6 @@ export class CoreService {
   */
   openSharePrescriptionConfirmModal(data?: any): Observable<any> {
     const dialogRef = this.dialog.open(SharePrescriptionComponent, { panelClass: 'modal-md', data, hasBackdrop: true, disableClose: true });
-    return dialogRef.afterClosed();
-  }
-
-  /**
-  * Open the Mobilab lab test booking confirmation modal (shown before Share prescription)
-  * @param {MobilabBookingConfirmData} data - Tests and facility to book
-  * @return {Observable<boolean>} - true when the doctor confirms the booking
-  */
-  openMobilabBookingConfirmModal(data: MobilabBookingConfirmData): Observable<any> {
-    const dialogRef = this.dialog.open(MobilabBookingConfirmComponent, { panelClass: 'modal-md', data, hasBackdrop: true, disableClose: true });
     return dialogRef.afterClosed();
   }
 

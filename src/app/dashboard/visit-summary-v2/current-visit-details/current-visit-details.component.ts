@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import {
-  ComplaintDetail, DetailRow, DocItem, SymptomGroup, VitalCell
+  ComplaintDetail, DetailRow, DocItem, SymptomGroup, VitalCell,
+  ImageItem,
 } from '../visit-summary-v2.models';
 import { CoreService } from 'src/app/services/core/core.service';
 
@@ -21,7 +22,7 @@ export class CurrentVisitDetailsComponent {
   @Input() diagnostics: VitalCell[] = [];
   @Input() diagnosticsEnabled = false;
   @Input() generalExams: DetailRow[] = [];
-  @Input() eyeImages: string[] = [];
+  @Input() eyeImages: ImageItem[] = [];
   @Input() abdomenFindings: string[] = [];
   @Input() additionalNote = '';
   @Input() additionalNotesEnabled = false;
@@ -52,7 +53,7 @@ export class CurrentVisitDetailsComponent {
   previewEyeImages(index: number): void {
     this.coreService.openImagesPreviewModal({
       startIndex: index,
-      source: this.eyeImages.map(src => ({ src }))
+      source: this.eyeImages
     }).subscribe();
   }
 
@@ -62,7 +63,7 @@ export class CurrentVisitDetailsComponent {
     if (startIndex < 0) { return; }
     this.coreService.openImagesPreviewModal({
       startIndex,
-      source: images.map(d => ({ src: d.src }))
+      source: images.map(d => ({ src: d.src, comment: d.comment }))
     }).subscribe();
   }
 }
