@@ -23,12 +23,13 @@
   </div>
 </div>
 
-<div class="kcr-bar" *ngIf="call && phase !== 'ready'" role="region" aria-label="Kaleyra call recording" data-test-id="kaleyraCallRecorderBar">
+<div class="kcr-bar kcr-bar-live" *ngIf="call && phase !== 'ready'" role="region" aria-label="Kaleyra call recording" data-test-id="kaleyraCallRecorderBar">
   <div class="kcr-head">
-    <span class="kcr-dot" [class.kcr-dot-live]="phase === 'recording'" [class.kcr-dot-paused]="phase === 'paused'"></span>
-    <span class="kcr-title">{{ phase === 'paused' ? 'Recording paused' : 'Recording call' }}</span>
+    <span class="kcr-dot" [class.kcr-dot-live]="phase === 'recording' || phase === 'starting'" [class.kcr-dot-paused]="phase === 'paused'"></span>
+    <span class="kcr-title">{{ phase === 'paused' ? 'Recording paused' : (phase === 'starting' ? 'Recording starting...' : 'Recording') }}</span>
     <span class="kcr-time" data-test-id="kaleyraRecorderTime">{{ elapsedLabel }}</span>
   </div>
+  <p class="kcr-notice" data-test-id="kaleyraRecordingNotice">Recording started when you placed the call. Everything near your microphone is recorded.</p>
   <p class="kcr-hint"><mat-icon>volume_up</mat-icon>Keep your phone on speaker</p>
   <div class="kcr-actions">
     <button *ngIf="phase === 'recording'" type="button" class="kcr-btn" data-test-id="btnKaleyraRecordPause" (click)="pause()">
@@ -37,7 +38,7 @@
     <button *ngIf="phase === 'paused'" type="button" class="kcr-btn" data-test-id="btnKaleyraRecordResume" (click)="resume()">
       <mat-icon>play_arrow</mat-icon>Resume
     </button>
-    <button type="button" class="kcr-btn kcr-btn-danger" [disabled]="stopping" data-test-id="btnKaleyraRecordStop" (click)="confirmStop()">
+    <button type="button" class="kcr-btn kcr-btn-danger" [disabled]="stopping || phase === 'starting'" data-test-id="btnKaleyraRecordStop" (click)="confirmStop()">
       <mat-icon>stop</mat-icon>Stop
     </button>
   </div>
