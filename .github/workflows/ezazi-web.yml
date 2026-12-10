@@ -3,38 +3,26 @@ name: ezazi-web
 on:
   push:
     branches:
-      - ezazi-nepal-changes
-    tags:
-      - 'v*'          # e.g. v1.0.0, v2.3.1
-  workflow_dispatch:  # Allows manual trigger
+      - ezazi_testing_master
 
 # Prevent two deployments to the same branch from overlapping
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: deploy-testezazi-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-and-deploy:
-    name: Deploy to ${{ matrix.name }}
+    name: Deploy to testezazi
     runs-on: ubuntu-latest
 
-    strategy:
-      fail-fast: false   # A failure on one server doesn't cancel the other
-      matrix:
-        include:
-          - name: testezazi
-            host_secret: TESTEZAZI_HOST
-          - name: ezazi
-            host_secret: EZAZI_HOST
-
     env:
-      DEPLOY_HOST: ${{ secrets[matrix.host_secret] }}
+      DEPLOY_HOST: ${{ secrets.TESTEZAZI_HOST }}
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # STEP 1: Fetch this server's .env to use during the build
+      # STEP 1: Fetch the test server's .env to use during the build
       - name: Download .env via Native SCP
         run: |
           mkdir -p ~/.ssh
@@ -45,8 +33,7 @@ jobs:
 
           scp -i ~/.ssh/id_rsa ${{ secrets.REMOTE_USER }}@"$DEPLOY_HOST":/home/ubuntu/deploy/webapp/.env .env
 
-      # STEP 2: Build the Docker image (built separately per server,
-      # because each server's .env is baked in at build time)
+      # STEP 2: Build the Docker image (the .env is baked in at build time)
       - name: Build and Save Docker Image
         run: |
           docker build -t intelehealth-webapp:latest .
