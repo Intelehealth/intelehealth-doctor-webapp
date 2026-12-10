@@ -72,3 +72,14 @@
     font-weight: 500;
   }
 }
+
+// Mobilab "Lab Test Booking" box: two columns, Testing Facility | Tests (tests get the wider column)
+.referral-sent-box .lab-booking-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.referral-sent-box .lab-booking-tests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

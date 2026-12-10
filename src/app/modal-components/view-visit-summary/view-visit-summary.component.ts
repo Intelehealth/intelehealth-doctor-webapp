@@ -413,7 +413,7 @@ export class ViewVisitSummaryComponent implements OnInit, OnDestroy {
       response.results.forEach(async (obs: ObsModel) => {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
           const imageBase64 = await this.toObjectUrl(`${this.baseURL}/obs/${obs.uuid}/value`);
-          const data = { src: `${this.baseURL}/obs/${obs.uuid}/value`, section:obs.comment, base64: imageBase64.toString()};
+          const data = { src: `${this.baseURL}/obs/${obs.uuid}/value`, section:obs.comment, comment: obs.comment, base64: imageBase64.toString()};
           this.eyeImages.push(data);
         }
       });
@@ -444,7 +444,7 @@ export class ViewVisitSummaryComponent implements OnInit, OnDestroy {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
           const src = `${this.baseURL}/obs/${obs.uuid}/value`;
           const base64 = await this.toObjectUrl(src);
-          const data = { src: src, section:obs.comment, base64: base64.toString()};
+          const data = { src: src, section:obs.comment, comment: obs.comment, base64: base64.toString()};
           this.additionalDocs.push(data);
         }
       });
