@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}   # or hard-code the server IP/hostname
+  DEPLOY_HOST: ${{ secrets.TESTEZAZI_HOST }}
   IMAGE_NAME: intelehealth-webapp
 
 jobs:
@@ -23,6 +23,7 @@ jobs:
       - name: Fetch .env from server
         run: |
           set -euo pipefail
+          [ -n "$DEPLOY_HOST" ] || { echo "DEPLOY_HOST is empty. Check the TESTEZAZI_HOST secret."; exit 1; }
           mkdir -p ~/.ssh
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
