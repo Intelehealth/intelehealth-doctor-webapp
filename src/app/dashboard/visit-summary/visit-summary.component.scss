@@ -97,7 +97,7 @@
   }
 }
 
-// Sticky patient info + in-progress message container
+// Patient info + in-progress message container (scrolls with the page, not sticky)
 .patient-sticky-wrap {
   position: sticky;
   top: 64px;
