@@ -22,7 +22,7 @@
       </div>
     </div>
 
-    <div class="col-md-12 p-0 mb-3 patient-sticky-wrap" [class.has-banner]="showVisitInProgressBanner" data-test-id="patientStickyWrap">
+    <div class="col-md-12 p-0 mb-3 patient-sticky-wrap" [class.has-banner]="showVisitInProgressBanner" [class.no-sticky]="isTurnServer" data-test-id="patientStickyWrap">
       <div class="patient-info-main" data-test-id="patientInfoMainContainer">
         <div class="intel-card" data-test-id="patientInfoCard">
           <div class="card-body" data-test-id="patientInfoCardBody">
@@ -1090,6 +1090,7 @@
                       [attr.disabled]="(isMCCUser || !isVisitNoteProvider || visitEnded)? 'disabled' : null"
                       data-test-id="textareaPatientInteractionNotes"
                     ></textarea>
+                    <app-ai-note-label [value]="patientInteractionNotesForm.value.value" [obsUuid]="patientInteractionNotesForm.value.uuid" [visitUuid]="visit?.uuid"></app-ai-note-label>
                     <button [disabled]="!patientInteractionNotesForm.value.value" *ngIf="!isMCCUser && isVisitNoteProvider && !visitEnded" type="submit" (click)="saveDDxNotes()" class="save-btn" data-test-id="btnSaveNotes">Save</button>
                   </form>
                 </div>
