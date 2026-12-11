@@ -4,6 +4,7 @@ import { catchError, map, switchMap } from 'rxjs/operators';
 import { tap } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { visitTypes, conceptIds, doctorDetails, visitAttributeTypes } from 'src/config/constant';
+import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
 import { calculateBMI, convertCelsiusToFahrenheit, getCacheData, getPrescriptionSourceEncounterUuids } from 'src/app/utils/utility-functions';
 import { NgxRolesService } from 'ngx-permissions';
 import { ToastrService } from 'ngx-toastr';
@@ -23,7 +24,7 @@ import { AppConfigService } from 'src/app/services/app-config.service';
 import { AiddxService, AiTxService } from 'aiddx-library';
 import {
   AiDiagnosisResult, AiDiagnosisSuggestion, AiFollowUp, AiMedicationSuggestion, AiTreatmentResult, AyuSuggestedQuestion,
-  ComplaintDetail, DetailRow, DocItem, KaleyraCallContext, Patient, PastVisit, PrescriptionData, SuggestionLikelihood,
+  ComplaintDetail, DetailRow, DocItem, ImageItem, KaleyraCallContext, Patient, PastVisit, PrescriptionData, SuggestionLikelihood,
   SymptomGroup, TimelineGroup, VitalCell
 } from './visit-summary-v2.models';
 import {
@@ -88,7 +89,7 @@ export interface CurrentVisitData {
   diagnostics: VitalCell[];
   generalExams: DetailRow[];
   abdomenFindings: string[];
-  eyeImages: string[];
+  eyeImages: ImageItem[];
   additionalNote: string;
   documents: DocItem[];
   ncdScreening: NcdScreening | null;
@@ -263,8 +264,8 @@ export class VisitSummaryV2Service {
   }
 
   loadAiDiagnosis(patientInfo: PatientModel, visit: VisitModel, notes = '', prescriptionShared = false, recompute = false, force = false): Observable<AiDiagnosisResult> {
-    const casehistory = this.aiddxService.getDDxPayload(patientInfo, visit, notes);
-    return this.aiddxService.getAIDiagnosis(casehistory, visit?.uuid, prescriptionShared, recompute && (force || !!notes.trim())).pipe(
+    const casehistory = this.aiddxService.getDDxPayload(patientInfo, visit, stripAiNotePrefix(notes));
+    return this.aiddxService.getAIDiagnosis(casehistory, visit?.uuid, prescriptionShared, recompute && (force || !!stripAiNotePrefix(notes).trim())).pipe(
       map((res: any) => this.buildAiDiagnosisResult(res))
     );
   }
@@ -631,13 +632,13 @@ export class VisitSummaryV2Service {
     return out;
   }
 
-  private imageSrcsFromEncounters(encounters: EncounterModel[], conceptUuid: string): string[] {
-    return this.obsByConcept(encounters, conceptUuid).map(o => `${this.baseURL}/obs/${o.uuid}/value`);
+  private imageSrcsFromEncounters(encounters: EncounterModel[], conceptUuid: string): ImageItem[] {
+    return this.obsByConcept(encounters, conceptUuid).map(o => ({ src: `${this.baseURL}/obs/${o.uuid}/value`, comment: o.comment || '' }));
   }
 
   private docsFromEncounters(encounters: EncounterModel[]): DocItem[] {
     return this.obsByConcept(encounters, conceptIds.conceptAdditionlDocument)
-      .map(o => ({ type: 'image' as const, src: `${this.baseURL}/obs/${o.uuid}/value` }));
+      .map(o => ({ type: 'image' as const, src: `${this.baseURL}/obs/${o.uuid}/value`, comment: o.comment || '' }));
   }
 
   private time(d: any): number { const t = new Date(d).getTime(); return isNaN(t) ? 0 : t; }
@@ -1662,16 +1663,16 @@ export class VisitSummaryV2Service {
     return { patientHistory, familyHistory };
   }
 
-  private buildImageSources(res: ObsApiResponseModel, visitUuid: string, exclude: Set<string> = new Set()): string[] {
+  private buildImageSources(res: ObsApiResponseModel, visitUuid: string, exclude: Set<string> = new Set()): ImageItem[] {
     return (res.results || [])
       .filter(obs => obs.encounter?.visit?.uuid === visitUuid && !exclude.has(obs.uuid))
-      .map(obs => `${this.baseURL}/obs/${obs.uuid}/value`);
+      .map(obs => ({ src: `${this.baseURL}/obs/${obs.uuid}/value`, comment: obs.comment || '' }));
   }
 
   private buildDocuments(res: ObsApiResponseModel, visitUuid: string): DocItem[] {
     return (res.results || [])
       .filter(obs => obs.encounter?.visit?.uuid === visitUuid)
-      .map(obs => ({ type: 'image' as const, src: `${this.baseURL}/obs/${obs.uuid}/value` }));
+      .map(obs => ({ type: 'image' as const, src: `${this.baseURL}/obs/${obs.uuid}/value`, comment: obs.comment || '' }));
   }
 
   private personAttr(patient: PatientModel, attrType: string): string {

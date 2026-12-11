@@ -26,7 +26,7 @@ export class NcdScreeningComponent {
   constructor(private coreService: CoreService) { }
 
   previewPhotos(index: number): void {
-    const source = (this.data?.medicinePhotos || []).map(p => ({ src: p.src }));
+    const source = (this.data?.medicinePhotos || []).map(p => ({ src: p.src, comment: p.caption }));
     if (!source.length) { return; }
     this.coreService.openImagesPreviewModal({ startIndex: index, source }).subscribe();
   }

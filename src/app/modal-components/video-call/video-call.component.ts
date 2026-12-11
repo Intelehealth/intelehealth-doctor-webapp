@@ -55,6 +55,7 @@ export class VideoCallComponent implements OnInit, OnDestroy {
   pdfDefaultImage = 'assets/images/pdf-icon.png';
   activeSpeakerIds: any = [];
   connecting = false;
+  recordingIndicator = false;
   callEndTimeout = null;
   endCall: boolean = false;
   callAttemptId = this.newCallAttemptId();
@@ -116,6 +117,7 @@ export class VideoCallComponent implements OnInit, OnDestroy {
     this.connectToDrId = this.data.connectToDrId;
     this.callType = this.data.callType;
     if (this.data.initiator) this.initiator = this.data.initiator;
+    this.recordingIndicator = isVoiceTranscriptEnabled(this.appConfigService, 'webapp');
     this.socketSvc.initSocket();
     this.initSocketEvents();
     if (this.data.patientId && this.data.visitId) {
@@ -981,6 +983,7 @@ export class VideoCallComponent implements OnInit, OnDestroy {
   * @return {void}
   */
   close() {
+    this.recordingIndicator = false;
     clearTimeout(this.callEndTimeout);
     this.dialogRef.close(true);
   }
@@ -1101,6 +1104,7 @@ export class VideoCallComponent implements OnInit, OnDestroy {
   }
 
   stopTranscription(): void {
+    this.recordingIndicator = false;
     if (this.transcriptionStarted) {
       this.transcriptionStarted = false;
       this.voicedocRecorder.stop();
