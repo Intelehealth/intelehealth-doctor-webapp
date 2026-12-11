@@ -1,11 +1,13 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, filter, finalize, switchMap, tap } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { doctorDetails, visitTypes } from 'src/config/constant';
+import { isNcdEligible } from '../../ncd-screening/ncd-screening.model';
 import { AbdmService } from 'src/app/abdm/abdm.service';
 import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 import { environment } from 'src/environments/environment';
+import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
 import { getCacheData, isFeaturePresent, isNamcoDoctor } from 'src/app/utils/utility-functions';
 import { FOLLOW_UP_TYPE_TELEMEDICINE, FOLLOW_UP_TYPES } from '../specialist-doctor-note/specialist-doctor-note.constants';
 import { PatientModel, VisitModel } from 'src/app/model/model';
@@ -72,10 +74,12 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   readonly adviceBundles = ADVICE_BUNDLES;
   readonly facilityOptions = FACILITY_OPTIONS;
   readonly referralPriorities = REFERRAL_PRIORITIES;
+  /** The View Prescription button is shown only on NAS. */
+  readonly isNasBrand = environment.brandName === 'NAS';
 
-  spokenToPatient: boolean  = null;
+  spokenToPatient: boolean | null = null;
   patientInteractionUuid = '';
-  prescriptionShared = false;
+  prescriptionShared: boolean = false;
   savingPatientInteraction = false;
   savedSpokenToPatient: boolean | null = null;
   ayuQuestionsExpanded = false;
@@ -283,7 +287,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   }
 
   buildDdxNotes(): string {
-    return [this.ayuNoteValue, ...this.outcomeNotes.map(n => n.value)]
+    return [this.ayuNoteValue, ...this.outcomeNotes.map(n => stripAiNotePrefix(n?.value))]
       .map(v => String(v || '').trim())
       .filter(Boolean)
       .join('\n');
@@ -367,7 +371,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.followUpTimeSlots = this.v2Service.getFollowUpTimeSlots();
     // The Referral Consent step only applies to the referring (non-NAMCO) doctor.
     this.namcoReferralEnabled = !!this.appConfigService?.namco_referral_section && !isNamcoDoctor(this.provider);
-    this.mobilabEnabled = !!this.appConfigService?.mobilab_section;
+    this.updateMobilabEnabled();
     this.familyHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.family_history_notes;
     this.pastMedicalHistoryNotesEnabled = !!this.appConfigService?.patient_visit_summary?.past_medical_history_notes;
   }
@@ -382,6 +386,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     if (changes['visit'] && this.visit) {
       this.loadPatientInteraction();
       this.hwPhoneNo = this.v2Service.getHwPhoneNo(this.visit);
+      this.updateMobilabEnabled();
     }
     // Once per visit: starting the visit note reloads the visit, which must not request the AI diagnosis twice.
     if ((changes['visit'] || changes['patientInfo']) && this.visit && this.patientInfo
@@ -389,6 +394,11 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       this.aiDiagnosisVisitUuid = this.visit.uuid;
       this.loadInteractionNote();
     }
+  }
+
+  /** Mobilab Test section instead of Investigations: Mobilab is on and the patient is NCD eligible (Diabetes / Hypertension). */
+  private updateMobilabEnabled(): void {
+    this.mobilabEnabled = !!this.appConfigService?.mobilab_section && isNcdEligible((this.visit?.encounters || []) as any);
   }
 
   private loadDraft(): void {
@@ -1053,6 +1063,11 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     });
   }
 
+  /** Opens the shared prescription (same view as V1's "View Prescription"). */
+  viewPrescription(): void {
+    this.coreService.openVisitPrescriptionModal({ uuid: this.visitUuid });
+  }
+
   sharePrescription(): void {
     if (!this.canWrite()) { return; }
     if (!this.addedDiagnoses.length) {
@@ -1061,28 +1076,28 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     }
     if (this.namcoReferral && !this.namcoReferral.validateForShare()) { return; }
     const namcoReferral = this.namcoReferral?.confirmedNamcoReferral || null;
-    const mobilab$ = this.mobilabEnabled
-      ? this.mobilabService.confirmAndBook(this.visit, this.tests)
-      : of({ proceed: true, tests: this.tests });
-    mobilab$.subscribe(({ proceed, tests }) => {
-      this.tests = tests; // booked tests are now marked (and may have new obs uuids)
-      if (!proceed) { return; }
-      // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
+    // Mobilab tests not booked yet: shown in the Share dialog, booked on its Confirm (one Confirm, like the NAMCO referral)
+    const mobilabBooking = this.mobilabEnabled ? this.mobilabService.pendingBooking(this.tests) : null;
+    // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
     // otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
     this.abdmService.resolveAbhaDetails(this.patientInfo, this.visit?.attributes);
     this.abdmHiTypes = [];
     this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(
       filter((hiTypes) => hiTypes !== null), // doctor closed the ABDM popup -> abort share
       tap((hiTypes) => this.abdmHiTypes = hiTypes),
-      switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ namcoReferral }))
+      switchMap(() => this.coreService.openSharePrescriptionConfirmModal({ namcoReferral, mobilabBooking })),
+      switchMap((confirmed: boolean) => confirmed && mobilabBooking
+        ? this.mobilabService.book(this.visit, this.tests).pipe(
+          tap(tests => this.tests = tests), // booked tests are now marked (and may have new obs uuids)
+          map(() => true))
+        : of(confirmed))
     ).subscribe((confirmed: boolean) => {
-        if (!confirmed) { return; }
-        if (namcoReferral) {
-          this.referToNamco(namcoReferral);
-        } else {
-          this.completeVisitAndShare();
-        }
-      });
+      if (!confirmed) { return; }
+      if (namcoReferral) {
+        this.referToNamco(namcoReferral);
+      } else {
+        this.completeVisitAndShare();
+      }
     });
   }
 

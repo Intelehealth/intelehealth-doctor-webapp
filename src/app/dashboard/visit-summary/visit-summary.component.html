@@ -1090,6 +1090,7 @@
                       [attr.disabled]="(isMCCUser || !isVisitNoteProvider || visitEnded)? 'disabled' : null"
                       data-test-id="textareaPatientInteractionNotes"
                     ></textarea>
+                    <app-ai-note-label [value]="patientInteractionNotesForm.value.value" [obsUuid]="patientInteractionNotesForm.value.uuid" [visitUuid]="visit?.uuid"></app-ai-note-label>
                     <button [disabled]="!patientInteractionNotesForm.value.value" *ngIf="!isMCCUser && isVisitNoteProvider && !visitEnded" type="submit" (click)="saveDDxNotes()" class="save-btn" data-test-id="btnSaveNotes">Save</button>
                   </form>
                 </div>
@@ -2069,7 +2070,7 @@
                     <div class="intel-accordion-title" data-test-id="divAccordionTitleInvestigations">
                       <img src="assets/svgs/test.svg" alt="" width="44px" data-test-id="imgInvestigations" />
                       <h6 class="mb-0 ml-2" data-test-id="divAccordionTitleInvestigations">
-                        {{ (appConfigService?.mobilab_section ? "Test" : "Investigations") | translate }}
+                        {{ (mobilabTestEnabled ? "Test" : "Investigations") | translate }}
                       </h6>
                     </div>
                   </mat-panel-title>
@@ -2077,7 +2078,7 @@
                 </mat-expansion-panel-header>
                 <!-- Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations -->
                 <app-mobilab-test
-                  *ngIf="appConfigService?.mobilab_section; else investigationsBody"
+                  *ngIf="mobilabTestEnabled; else investigationsBody"
                   [patientUuid]="visit?.patient?.uuid"
                   [encounterUuid]="visitNotePresent?.uuid"
                   [tests]="tests"
