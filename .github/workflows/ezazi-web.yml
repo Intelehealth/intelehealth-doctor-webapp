@@ -1,45 +1,36 @@
-name: ezazi-web
+name: Deploy Webapp
 
 on:
   push:
-    branches:
-      - ezazi_testing_master
+    branches: [main]        # change to your deploy branch
+  workflow_dispatch:
 
-# Prevent two deployments to the same branch from overlapping
-concurrency:
-  group: deploy-testezazi-${{ github.ref }}
-  cancel-in-progress: false
+env:
+  DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}   # or hard-code the server IP/hostname
+  IMAGE_NAME: intelehealth-webapp
 
 jobs:
-  build-and-deploy:
-    name: Deploy to testezazi
+  deploy:
     runs-on: ubuntu-latest
 
-    env:
-      DEPLOY_HOST: ${{ secrets.TESTEZAZI_HOST }}
-
     steps:
-      - name: Checkout Code
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      # STEP 1: Fetch the test server's .env to use during the build
-      - name: Download .env via Native SCP
+      # Keep secrets out of the image: .env is passed to the container at runtime only.
+      - name: Ensure .env is excluded from the build
         run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
+          touch .dockerignore
+          grep -qxF '.env' .dockerignore || echo '.env' >> .dockerignore
 
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-
-          scp -i ~/.ssh/id_rsa ${{ secrets.REMOTE_USER }}@"$DEPLOY_HOST":/home/ubuntu/deploy/webapp/.env .env
-
-      # STEP 2: Build the Docker image (the .env is baked in at build time)
       - name: Build and Save Docker Image
         run: |
-          docker build -t intelehealth-webapp:latest .
-          docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
+          set -euo pipefail
+          docker build \
+            -t "$IMAGE_NAME:${{ github.sha }}" \
+            -t "$IMAGE_NAME:latest" .
+          docker save "$IMAGE_NAME:${{ github.sha }}" "$IMAGE_NAME:latest" | gzip > webapp_image.tar.gz
 
-      # STEP 3: Transfer the built image to the server
       - name: Upload Image to Server
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -49,7 +40,6 @@ jobs:
           source: "webapp_image.tar.gz"
           target: "/tmp"
 
-      # STEP 4: Restart the container
       - name: Deploy Container
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -57,22 +47,40 @@ jobs:
           username: ${{ secrets.REMOTE_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            set -e
-            cd /tmp
-            gunzip -c webapp_image.tar.gz | docker load
+            set -euo pipefail
 
-            docker stop webapp-container || true
-            docker rm webapp-container || true
+            IMAGE_ARCHIVE="/tmp/webapp_image.tar.gz"
+            ENV_FILE="/home/ubuntu/deploy/webapp/.env"
+            CONTAINER_NAME="webapp-container"
+            IMAGE_NAME="intelehealth-webapp:${{ github.sha }}"
 
-            # --restart unless-stopped: come back automatically after
-            # Docker daemon restarts or server reboots
+            [ -f "$IMAGE_ARCHIVE" ] || { echo "Missing $IMAGE_ARCHIVE"; exit 1; }
+            [ -f "$ENV_FILE" ]      || { echo "Missing $ENV_FILE"; exit 1; }
+
+            # Load the newly built image.
+            gunzip -c "$IMAGE_ARCHIVE" | docker load
+
+            # Remove the previous container, if it exists.
+            docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
+
+            # Publish host port 81 to container port 80.
             docker run -d \
-              --name webapp-container \
+              --name "$CONTAINER_NAME" \
               --restart unless-stopped \
-              -p 81:80 \
-              --env-file /home/ubuntu/deploy/webapp/.env \
-              intelehealth-webapp:latest
+              --publish 81:80 \
+              --env-file "$ENV_FILE" \
+              "$IMAGE_NAME"
 
-            # Clean up the uploaded archive and old dangling images
-            rm -f /tmp/webapp_image.tar.gz
+            # Confirm the container is running.
+            sleep 5
+            if ! docker ps --filter "name=^${CONTAINER_NAME}$" --filter "status=running" --format '{{.Names}}' | grep -q "$CONTAINER_NAME"; then
+              echo "Container failed to start. Logs:"
+              docker logs "$CONTAINER_NAME" || true
+              exit 1
+            fi
+            echo "Deployed $IMAGE_NAME successfully"
+
+            # Clean up the archive and dangling images.
+            # Older commit-tagged images are kept for rollback; remove them manually when needed.
+            rm -f "$IMAGE_ARCHIVE"
             docker image prune -f
