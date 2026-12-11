@@ -2,7 +2,7 @@ name: Deploy Webapp
 
 on:
   push:
-    branches: [main]        # change to your deploy branch
+    branches: [ezazi_testing_master]        # change to your deploy branch
   workflow_dispatch:
 
 env:
