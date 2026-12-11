@@ -1676,6 +1676,189 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   }
 }
 
+.vs2-dx-group-legend {
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: $grey-text;
+}
+
+.vs2-dx-group {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 14px 16px 12px 20px;
+  background: $card-bg;
+  border: 1px solid $border;
+  border-radius: 12px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: $navy;
+    border-radius: 12px 0 0 12px;
+  }
+
+  &.vs2-dx-group-rank-1::before { opacity: 1; }
+  &.vs2-dx-group-rank-2::before { opacity: 0.75; }
+  &.vs2-dx-group-rank-3::before { opacity: 0.55; }
+  &.vs2-dx-group-rank-4::before { opacity: 0.4; }
+
+  &.vs2-dx-group-less {
+    opacity: 0.7;
+    border-style: dashed;
+  }
+}
+
+.vs2-dx-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: $navy;
+}
+
+.vs2-dx-group-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vs2-dx-group-pct {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: $navy;
+}
+
+.vs2-dx-group-pct-cap {
+  font-size: 11px;
+  font-weight: 400;
+  color: $grey-text;
+}
+
+.vs2-dx-group-tag {
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: $grey-text;
+  background: $grey-soft;
+}
+
+.vs2-dx-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: $grey-soft;
+  overflow: hidden;
+}
+
+.vs2-dx-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: $navy;
+}
+
+.vs2-dx-bar-family {
+  margin-bottom: 12px;
+}
+
+.vs2-dx-bar-mini {
+  flex: 0 0 56px;
+  width: 56px;
+}
+
+.vs2-dx-member-block {
+  margin-bottom: 10px;
+}
+
+.vs2-dx-member-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.vs2-dx-member-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.vs2-dx-member-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+  color: $grey-text;
+}
+
+.vs2-dx-member-why {
+  margin-top: 4px;
+  font-size: 12px;
+  color: $grey-text;
+}
+
+.vs2-dx-group-foot {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid $border;
+}
+
+.vs2-dx-group-note {
+  font-size: 12px;
+  color: $grey-text;
+  margin-bottom: 4px;
+}
+
+.vs2-dx-group-note-title {
+  font-weight: 600;
+}
+
+.vs2-dx-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: $navy;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid $navy; outline-offset: 2px; }
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.vs2-dx-toggle-more {
+  display: block;
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.vs2-dx-group-list {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
 .vs2-dx-info-wrap {
   position: relative;
   display: inline-flex;

@@ -23,7 +23,7 @@ import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { AiddxService, AiTxService } from 'aiddx-library';
 import {
-  AiDiagnosisResult, AiDiagnosisSuggestion, AiFollowUp, AiMedicationSuggestion, AiTreatmentResult, AyuSuggestedQuestion,
+  AiDiagnosisGroup, AiDiagnosisGroupMember, AiDiagnosisResult, AiDiagnosisSuggestion, AiDiagnosisToSeparate, AiFollowUp, AiMedicationSuggestion, AiTreatmentResult, AyuSuggestedQuestion,
   ComplaintDetail, DetailRow, DocItem, ImageItem, KaleyraCallContext, Patient, PastVisit, PrescriptionData, SuggestionLikelihood,
   SymptomGroup, TimelineGroup, VitalCell
 } from './visit-summary-v2.models';
@@ -273,15 +273,17 @@ export class VisitSummaryV2Service {
   private buildAiDiagnosisResult(res: any): AiDiagnosisResult {
     const results = res?.result?.data?.result || [];
     const questions = res?.result?.data?.further_questions || [];
+    const suggestions: AiDiagnosisSuggestion[] = results.map((r: any) => ({
+      name: r?.diagnosis || '',
+      likelihood: this.mapLikelihood(r?.likelihood),
+      confidence: this.mapProbability(r?.probability),
+      reasons: this.buildRationale(r)
+    })).filter((s: AiDiagnosisSuggestion) => !!s.name);
     return {
       summary: res?.conclusion || res?.result?.data?.conclusion || '',
       raw: results,
-      suggestions: results.map((r: any) => ({
-        name: r?.diagnosis || '',
-        likelihood: this.mapLikelihood(r?.likelihood),
-        confidence: this.mapProbability(r?.probability),
-        reasons: this.buildRationale(r)
-      })).filter((s: AiDiagnosisSuggestion) => !!s.name),
+      suggestions,
+      groups: this.buildDiagnosisGroups(res?.result?.data?.differential_groups, suggestions),
       questions: questions.map((q: any) => {
         const key = Object.keys(q || {})[0] || '';
         const text = q?.[key] || '';
@@ -294,6 +296,123 @@ export class VisitSummaryV2Service {
         };
       }).filter((q: AyuSuggestedQuestion) => !!q.question)
     };
+  }
+
+  private buildDiagnosisGroups(input: any, suggestions: AiDiagnosisSuggestion[]): AiDiagnosisGroup[] {
+    let raw = input;
+    if (raw === null || raw === undefined || raw === '') { return []; }
+    if (typeof raw === 'string') {
+      try {
+        raw = JSON.parse(raw);
+      } catch {
+        console.warn('[VS2 DDx groups] malformed JSON string, groups ignored');
+        return [];
+      }
+    }
+    if (!Array.isArray(raw)) {
+      console.warn('[VS2 DDx groups] not an array, groups ignored');
+      return [];
+    }
+    const num = (v: any): number | null => {
+      const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+      return isNaN(n) || !isFinite(n) ? null : n;
+    };
+    const percent = (v: number | null): number | null => (v === null ? null : Math.min(100, Math.max(0, Math.round(v * 100))));
+    const text = (v: any): string => (typeof v === 'string' ? v.trim() : '');
+    const byName = new Map<string, AiDiagnosisSuggestion>();
+    suggestions.forEach(s => {
+      const key = s.name.trim().toLowerCase();
+      if (!byName.has(key)) { byName.set(key, s); }
+    });
+    let droppedItems = 0;
+    let droppedGroups = 0;
+    let invalidFamilyPercent = 0;
+    let invalidMemberPercent = 0;
+    const built: { group: AiDiagnosisGroup; weight: number; index: number; rank: number }[] = [];
+    raw.forEach((g: any, index: number) => {
+      const family = text(g?.family);
+      if (!g || typeof g !== 'object' || !family || !Array.isArray(g.diagnoses)) {
+        droppedGroups++;
+        return;
+      }
+      const members: AiDiagnosisGroupMember[] = [];
+      g.diagnoses.forEach((d: any) => {
+        const name = text(d?.diagnosis);
+        if (!name) {
+          droppedItems++;
+          return;
+        }
+        const existing = byName.get(name.toLowerCase());
+        const why = text(d?.why_above_next);
+        const whyTidy = this.tidyFindings(why.split(';')).join(', ');
+        const suggestion: AiDiagnosisSuggestion = existing || {
+          name,
+          likelihood: this.mapLikelihood('low'),
+          confidence: null,
+          reasons: why ? [why] : []
+        };
+        const inFamilyPercent = percent(num(d?.probability_in_family));
+        if (inFamilyPercent === null) { invalidMemberPercent++; }
+        members.push({ suggestion, inFamilyPercent, whyAboveNext: whyTidy });
+      });
+      if (!members.length) {
+        droppedGroups++;
+        return;
+      }
+      const conf = (m: AiDiagnosisGroupMember): number => (m.suggestion.confidence === null ? -1 : m.suggestion.confidence);
+      members.sort((a, b) => ((b.inFamilyPercent ?? -1) - (a.inFamilyPercent ?? -1)) || (conf(b) - conf(a)));
+      const toSeparate: AiDiagnosisToSeparate[] = (Array.isArray(g.to_separate) ? g.to_separate : [])
+        .map((t: any) => ({ ask: text(t?.ask), favours: text(t?.favours), rate: text(t?.rate) }))
+        .filter((t: AiDiagnosisToSeparate) => !!t.ask);
+      const whyFamily: string[] = this.tidyFindings(Array.isArray(g.why_family) ? g.why_family : []);
+      const weight = num(g.family_probability);
+      if (weight === null) { invalidFamilyPercent++; }
+      const rank = num(g.rank);
+      built.push({
+        group: { family, familyPercent: percent(weight) ?? 0, lessLikely: g.less_likely === true, whyFamily, toSeparate, members },
+        weight: weight ?? -1,
+        index,
+        rank: rank === null ? Number.MAX_SAFE_INTEGER : rank
+      });
+    });
+    if (droppedItems || droppedGroups || invalidFamilyPercent || invalidMemberPercent) {
+      console.warn(`[VS2 DDx groups] invalid entries: groups dropped=${droppedGroups}, diagnoses dropped=${droppedItems}, family percent missing=${invalidFamilyPercent}, in-family percent missing=${invalidMemberPercent}, kept groups=${built.length}`);
+    }
+    return built.sort((a, b) => (b.weight - a.weight) || (a.rank - b.rank) || (a.index - b.index)).map(b => b.group);
+  }
+
+  tidyFinding(token: string): string | null {
+    if (typeof token !== 'string') { return null; }
+    const t = token.trim();
+    const lower = t.toLowerCase();
+    if (!t || lower.startsWith('age:') || lower === 'pregnancy: not pregnant' || lower === 'allergies: no known allergies') { return null; }
+    const vital = /^vital:([^:]+):\s*(.*)$/i.exec(t);
+    if (vital) {
+      const name = vital[1].trim();
+      const value = vital[2].trim();
+      if (!name) { return null; }
+      const label = name.length <= 4 ? name.toUpperCase() : name.charAt(0).toUpperCase() + name.slice(1);
+      return value ? `${label} ${value}` : label;
+    }
+    const parts = t.split(':');
+    if (parts.length === 2 && parts[0].trim() && parts[1].trim()) {
+      return `${parts[0].trim()} (${parts[1].trim()})`;
+    }
+    return t;
+  }
+
+  private tidyFindings(tokens: any[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    tokens.forEach(token => {
+      const tidy = this.tidyFinding(token);
+      if (tidy === null) { return; }
+      const key = tidy.toLowerCase();
+      if (seen.has(key)) { return; }
+      seen.add(key);
+      out.push(tidy);
+    });
+    return out;
   }
 
   private mapProbability(value: any): number | null {

@@ -21,7 +21,7 @@ import {
   DraftTest, DraftTextItem, VisitSummaryV2Service
 } from '../visit-summary-v2.service';
 import {
-  AdviceBundle, AiDiagnosisState, AiDiagnosisSuggestion, AiFollowUp, AiMedicationState, AiMedicationSuggestion,
+  AdviceBundle, AiDiagnosisGroup, AiDiagnosisState, AiDiagnosisSuggestion, AiFollowUp, AiMedicationState, AiMedicationSuggestion,
   AyuSuggestedQuestion, SelectedDiagnosis, SelectedMedicine
 } from '../visit-summary-v2.models';
 import {
@@ -100,6 +100,9 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   aiClinicalSummary = '';
   aiResponseReceived = false;
   aiSuggestions: AiDiagnosisSuggestion[] = [];
+  aiDiagnosisGroups: AiDiagnosisGroup[] = [];
+  showAllDxGroups = false;
+  openToSeparate = new Set<string>();
   /** Raw AI diagnoses / medications (AI rank order) — sent with the doctor's choices to /ddx/manual and /ttx/manual. */
   private aiDiagnosisRaw: any[] = [];
   private aiMedicationRaw: any[] = [];
@@ -489,6 +492,23 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.selectedDiagnoses.push({ name, code, source, type: DEFAULT_DIAGNOSIS_TYPE, status: DEFAULT_DIAGNOSIS_STATUS });
   }
 
+  get visibleDxGroups(): AiDiagnosisGroup[] {
+    return this.showAllDxGroups ? this.aiDiagnosisGroups : this.aiDiagnosisGroups.slice(0, 3);
+  }
+
+  toggleToSeparate(family: string): void {
+    if (this.openToSeparate.has(family)) { this.openToSeparate.delete(family); } else { this.openToSeparate.add(family); }
+  }
+
+  private resetDxGroupView(): void {
+    this.showAllDxGroups = false;
+    this.openToSeparate.clear();
+  }
+
+  toSeparateLabel(item: { ask: string }): string {
+    return item.ask.toLowerCase().startsWith('absent:') ? `Ask if ${item.ask.slice(7).trim()} is absent` : `Ask about ${item.ask}`;
+  }
+
   toggleWhy(suggestion: AiDiagnosisSuggestion, event: Event): void {
     event.stopPropagation();
     this.whySuggestion = this.whySuggestion === suggestion ? null : suggestion;
@@ -546,6 +566,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   addDiagnosisManually(): void {
     this.aiDiagnosisState = 'ready';
     this.aiSuggestions = [];
+    this.aiDiagnosisGroups = [];
+    this.resetDxGroupView();
     this.aiClinicalSummary = '';
     this.aiResponseReceived = false;
   }
@@ -564,6 +586,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
         this.aiResponseReceived = true;
         this.aiClinicalSummary = result.summary;
         this.aiSuggestions = result.suggestions;
+        this.aiDiagnosisGroups = this.isAiSectionOn('ai_ddx_grouped') ? (result.groups || []) : [];
+        this.resetDxGroupView();
         this.aiDiagnosisRaw = result.raw || [];
         this.ayuSuggestedQuestions = result.questions;
         this.aiDiagnosisState = 'ready';

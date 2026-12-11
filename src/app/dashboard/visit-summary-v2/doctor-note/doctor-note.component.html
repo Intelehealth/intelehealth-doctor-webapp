@@ -218,8 +218,8 @@
       not account for all relevant factors. Please use your own judgement before acting.
     </div>
 
-    <div class="vs2-dx-chip-row">
-      <span class="vs2-dx-chip" *ngFor="let s of aiSuggestions"
+    <ng-template #dxChip let-s let-hidePct="hidePct">
+      <span class="vs2-dx-chip"
         [ngClass]="'vs2-dx-' + s.likelihood.toLowerCase()" [class.vs2-dx-selected]="isDiagnosisSelected(s.name)"
         (click)="toggleAiSuggestion(s)">
         <svg class="vs2-dx-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -232,7 +232,7 @@
         </svg>
         <span class="vs2-dx-name">{{ s.name }}</span>
         <span class="vs2-dx-badge">
-          {{ s.likelihood }} Likely <span class="vs2-dx-pct" *ngIf="s.confidence !== null">{{ confidenceLabel(s) }}</span>
+          {{ s.likelihood }} Likely <span class="vs2-dx-pct" *ngIf="s.confidence !== null && !hidePct">{{ confidenceLabel(s) }}</span>
         </span>
         <span class="vs2-dx-info-wrap" *ngIf="s.reasons.length">
           <mat-icon class="vs2-dx-info" (click)="toggleWhy(s, $event)">info_outline</mat-icon>
@@ -244,7 +244,52 @@
           </span>
         </span>
       </span>
+    </ng-template>
+
+    <div class="vs2-dx-chip-row" *ngIf="!aiDiagnosisGroups.length">
+      <ng-container *ngFor="let s of aiSuggestions">
+        <ng-container *ngTemplateOutlet="dxChip; context: { $implicit: s }"></ng-container>
+      </ng-container>
     </div>
+
+    <div class="vs2-dx-group-legend" *ngIf="aiDiagnosisGroups.length">Family % — share of the AI differential in this group · Within-family % — how that share splits between its diagnoses</div>
+
+    <div class="vs2-dx-group" *ngFor="let g of visibleDxGroups; let i = index" [class.vs2-dx-group-less]="g.lessLikely"
+      [ngClass]="'vs2-dx-group-rank-' + (i < 3 ? i + 1 : 4)">
+      <div class="vs2-dx-group-head">
+        <span class="vs2-dx-group-name">{{ g.family }}</span>
+        <span class="vs2-dx-group-tag" *ngIf="g.lessLikely">Less likely</span>
+        <span class="vs2-dx-group-pct"><strong>{{ g.familyPercent }}%</strong><span class="vs2-dx-group-pct-cap">family</span></span>
+      </div>
+      <div class="vs2-dx-bar vs2-dx-bar-family"><span class="vs2-dx-bar-fill" [style.width.%]="g.familyPercent"></span></div>
+      <div class="vs2-dx-member-block" *ngFor="let m of g.members">
+        <div class="vs2-dx-member-row">
+          <div class="vs2-dx-member-chip">
+            <ng-container *ngTemplateOutlet="dxChip; context: { $implicit: m.suggestion, hidePct: true }"></ng-container>
+          </div>
+          <div class="vs2-dx-member-pct" *ngIf="m.inFamilyPercent !== null">
+            <span class="vs2-dx-member-pct-text">{{ m.inFamilyPercent }}% within family</span>
+            <span class="vs2-dx-bar vs2-dx-bar-mini"><span class="vs2-dx-bar-fill" [style.width.%]="m.inFamilyPercent"></span></span>
+          </div>
+        </div>
+        <div class="vs2-dx-member-why" *ngIf="m.whyAboveNext">Above next: {{ m.whyAboveNext }}</div>
+      </div>
+      <div class="vs2-dx-group-foot" *ngIf="g.whyFamily.length || g.toSeparate.length">
+        <div class="vs2-dx-group-note" *ngIf="g.whyFamily.length">Supporting: {{ g.whyFamily.join(', ') }}</div>
+        <div class="vs2-dx-group-note" *ngIf="g.toSeparate.length">
+          <button type="button" class="vs2-dx-toggle" [attr.aria-expanded]="openToSeparate.has(g.family)" (click)="toggleToSeparate(g.family)">
+            To tell apart ({{ g.toSeparate.length }})
+            <mat-icon>{{ openToSeparate.has(g.family) ? 'expand_less' : 'expand_more' }}</mat-icon>
+          </button>
+          <ul class="vs2-dx-group-list" *ngIf="openToSeparate.has(g.family)">
+            <li *ngFor="let t of g.toSeparate">{{ toSeparateLabel(t) }}<ng-container *ngIf="t.favours"> — favours {{ t.favours }}</ng-container><ng-container *ngIf="t.rate"> ({{ t.rate }})</ng-container></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="vs2-dx-toggle vs2-dx-toggle-more" *ngIf="aiDiagnosisGroups.length > 3" (click)="showAllDxGroups = !showAllDxGroups">
+      {{ showAllDxGroups ? 'Show fewer' : 'Show ' + (aiDiagnosisGroups.length - 3) + ' more families' }}
+    </button>
   </ng-container>
 
   <div class="vs2-dx-search">
