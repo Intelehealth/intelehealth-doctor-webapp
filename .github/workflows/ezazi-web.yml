@@ -17,11 +17,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Keep secrets out of the image: .env is passed to the container at runtime only.
-      - name: Ensure .env is excluded from the build
+      # The frontend build (set-env script) needs .env, so fetch it from the server.
+      # It is used only in the build stage of the multi-stage Dockerfile;
+      # the final serve stage should copy only the built output, not .env.
+      - name: Fetch .env from server
         run: |
-          touch .dockerignore
-          grep -qxF '.env' .dockerignore || echo '.env' >> .dockerignore
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          scp -i ~/.ssh/id_rsa \
+            "${{ secrets.REMOTE_USER }}@$DEPLOY_HOST:/home/ubuntu/deploy/webapp/.env" \
+            ./.env
+          test -s .env || { echo ".env is missing or empty"; exit 1; }
 
       - name: Build and Save Docker Image
         run: |
