@@ -1051,15 +1051,24 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
 
   deleteFollowUp(): void {
     if (!this.followUpUuid) { return; }
-    this.v2Service.deleteObs(this.followUpUuid).subscribe(() => {
-      this.followUpUuid = '';
-      this.savedFollowUpYes = false;
-      this.wantFollowUp = null;
-      this.followUpType = this.defaultFollowUpType;
-      this.followUpDate = '';
-      this.followUpTime = null;
-      this.followUpReason = '';
-    });
+    this.v2Service.deleteObs(this.followUpUuid).subscribe(() => this.clearFollowUp());
+  }
+
+  private clearFollowUp(): void {
+    this.followUpUuid = '';
+    this.savedFollowUpYes = false;
+    this.wantFollowUp = null;
+    this.followUpType = this.defaultFollowUpType;
+    this.followUpDate = '';
+    this.followUpTime = null;
+    this.followUpReason = '';
+  }
+
+  /** A Namco referral was saved: follow-up doesn't apply, so remove one already chosen and say why. */
+  onNamcoSelected(): void {
+    if (!this.wantFollowUp) { return; }
+    if (this.followUpUuid) { this.deleteFollowUp(); } else { this.clearFollowUp(); }
+    this.coreService.showToast('warning', 'Follow-up is not applicable for a Namco referral, so it has been removed.', 'Follow-up Removed', 'warning-follow-up-removed-toast');
   }
 
   /** Opens the shared prescription (same view as V1's "View Prescription"). */

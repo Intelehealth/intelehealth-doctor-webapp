@@ -690,7 +690,8 @@
   [visitNoteUuid]="visitNoteUuid"
   [referrals]="referrals"
   [visitReferred]="visitReferred"
-  [prescriptionShared]="prescriptionShared">
+  [prescriptionShared]="prescriptionShared"
+  (namcoSelected)="onNamcoSelected()">
 </app-namco-referral-out>
 
 <section id="section-dn-referral" class="vs2-section-card" *ngIf="!namcoReferralEnabled">

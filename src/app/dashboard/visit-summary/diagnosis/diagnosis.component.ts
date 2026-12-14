@@ -1478,7 +1478,8 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
     const candidate = this.selectedReferrals.length > 0
       ? { speciality: (this.selectedReferrals[0] as any).referral_to, facility: (this.selectedReferrals[0] as any).referral_facility }
       : { speciality: this.addReferralForm.value.speciality, facility: this.addReferralForm.value.facility };
-    if (this.appConfigService?.namco_referral_section && this.isNamcoReferralTarget(candidate.speciality, candidate.facility)) {
+    const isNamcoReferral = this.appConfigService?.namco_referral_section && this.isNamcoReferralTarget(candidate.speciality, candidate.facility);
+    if (isNamcoReferral) {
       // The patient declined consent for the NAMCO referral.
       if (this.isNamcoConsentDeclined) {
         this.toastr.warning(this.translateService.instant("This visit will not be referred to a NAMCO doctor because 'Refer to NAMCO' is set to 'No'."), this.translateService.instant('Referral Not Allowed'));
@@ -1509,6 +1510,7 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
         this.addReferralForm.controls.priority_refer.setValue('Elective');
         this.removeReferral(selectedReferral);
         this.referralSaved.emit(this.referrals);
+        if (isNamcoReferral) { this.removeFollowUpForNamcoReferral(); }
       } else {
         this.toastr.warning(this.translateService.instant('Referral already added, please add another referral.'), this.translateService.instant('Already Added'));
       }
@@ -1534,6 +1536,22 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
     this.addReferralForm.reset();
     this.addReferralForm.controls.priority_refer.setValue('Elective');
     this.referralSaved.emit(this.referrals);
+    if (isNamcoReferral) { this.removeFollowUpForNamcoReferral(); }
+  }
+
+  /**
+  * A NAMCO referral was added: follow-up doesn't apply to it, so remove a "Yes" follow-up and say why.
+  * @returns {void}
+  */
+  removeFollowUpForNamcoReferral(): void {
+    const want = this.followUpForm.value.wantFollowUp;
+    if (want !== 'Yes' && want !== 'Да') { return; }
+    if (this.followUpForm.value.uuid) {
+      this.deleteFollowUp();
+    } else {
+      this.followUpForm.patchValue({ wantFollowUp: '', followUpDate: null, followUpTime: null, followUpReason: null, followUpType: this.isTurnServer ? 'Telemedicine' : null });
+    }
+    this.toastr.warning(this.translateService.instant('Follow-up is not applicable for a Namco referral, so it has been removed.'), this.translateService.instant('Follow-up Removed'));
   }
 
   /**
