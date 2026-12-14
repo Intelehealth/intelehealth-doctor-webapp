@@ -20,7 +20,7 @@
           [clearable]="false" [searchable]="true" [loading]="loadingTests" [disabled]="!selectedFacility"
           [ngModel]="selectedTests" (ngModelChange)="onTestsChange($event)" [searchFn]="searchTest"
           [addTag]="allowCustomTest ? addCustomTest : false" addTagText="{{ 'Add test' | translate }}"
-          placeholder="{{ (selectedFacility ? 'Select test' : 'Select testing facility first') | translate }}"
+          placeholder="{{ 'Select test' | translate }}"
           notFoundText="{{ 'No tests found' | translate }}" data-test-id="selectTest">
           <ng-template ng-multi-label-tmp let-items="items">
             <span class="mbt-select-count">{{ items.length }} {{ 'selected' | translate }}</span>
@@ -66,7 +66,7 @@
 
   <div class="mbt-empty" *ngIf="readonly && !rows.length">{{ 'No tests added!' | translate }}</div>
 
-  <div class="mbt-actions" *ngIf="!readonly">
+  <div class="mbt-actions" *ngIf="!readonly && dirty">
     <button type="button" class="mbt-btn mbt-btn-cancel" [disabled]="!dirty || saving" (click)="cancel()" data-test-id="btnCancelMobilabTest">
       {{ 'Cancel' | translate }}
     </button>
