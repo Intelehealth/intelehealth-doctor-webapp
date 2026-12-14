@@ -5,7 +5,7 @@ import { tap } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { visitTypes, conceptIds, doctorDetails, visitAttributeTypes } from 'src/config/constant';
 import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
-import { calculateBMI, convertCelsiusToFahrenheit, getCacheData, getPrescriptionSourceEncounterUuids } from 'src/app/utils/utility-functions';
+import { calculateBMI, convertCelsiusToFahrenheit, getAge, getCacheData, getPrescriptionSourceEncounterUuids } from 'src/app/utils/utility-functions';
 import { NgxRolesService } from 'ngx-permissions';
 import { ToastrService } from 'ngx-toastr';
 import { ProviderService } from 'src/app/services/provider.service';
@@ -1475,7 +1475,7 @@ export class VisitSummaryV2Service {
       tag: isPregnant ? 'Pregnant' : '',
       openMrsId: this.patientIdentifier(patient, 'OpenMRS ID'),
       avatar: `${this.baseURL}/personimage/${p?.uuid}`,
-      age: p?.age != null ? `${p.age} Years` : '',
+      age: (p?.birthdate && getAge(p.birthdate)) || (p?.age != null ? `${p.age} years` : ''),
       weight: weightVital?.value ? `${weightVital.value}Kg` : '',
       allergies: allergyNames.slice(0, 2),
       extraAllergiesCount: Math.max(allergyNames.length - 2, 0),
