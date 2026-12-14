@@ -5,6 +5,7 @@ import { debounceTime, distinctUntilChanged, filter, finalize, map, switchMap, t
 import { doctorDetails, visitTypes } from 'src/config/constant';
 import { isNcdEligible } from '../../ncd-screening/ncd-screening.model';
 import { AbdmService } from 'src/app/abdm/abdm.service';
+import { AbdmDoctorDocumentsComponent } from 'src/app/abdm/doctor-documents/doctor-documents.component';
 import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 import { environment } from 'src/environments/environment';
 import { getCacheData, isFeaturePresent, isNamcoDoctor } from 'src/app/utils/utility-functions';
@@ -163,6 +164,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   mobilabEnabled = false;
   private isReferringToNamco = false;
   @ViewChild(NamcoReferralOutComponent) private namcoReferral?: NamcoReferralOutComponent;
+  @ViewChild(AbdmDoctorDocumentsComponent) private doctorDocuments?: AbdmDoctorDocumentsComponent;
 
   wantFollowUp: boolean | null = null;
   /** On a turn server the Type isn't asked and is always Telemedicine, as in the old Visit Summary. */
@@ -255,6 +257,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.collapsed[key] = false;
     // With NAMCO referral on, the Referral section is the NAMCO Referral-Out card instead.
     if (key === 'referral') { this.namcoReferral?.expand(); }
+    if (key === 'doctor-documents' && this.doctorDocuments) { this.doctorDocuments.collapsed = false; }
   }
 
   get whatsAppLink(): string | null {
