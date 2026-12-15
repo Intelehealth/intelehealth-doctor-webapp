@@ -91,6 +91,50 @@ export class QueueService {
   }
 
   /**
+   * Tell QMS the doctor is calling the patient: ASSIGNED -> CALL_CONNECTING.
+   * The endpoint is keyed by queue entry, so the entry is looked up first. Only an ASSIGNED
+   * entry is moved; anything else (not in the queue, already in a call, etc.) is left alone.
+   * Best-effort, so errors are swallowed and a QMS outage never affects the call.
+   */
+  markCallConnecting(visitUuid: string): Observable<boolean> {
+    if (!this.isQmsEnabled || !visitUuid) {
+      return of(false);
+    }
+    return this.getQueueByVisit(visitUuid).pipe(
+      switchMap((entry: QueueEntryLookup) => entry?.status === 'ASSIGNED'
+        ? this.http.post<{ success: boolean }>(`${this.baseURL}/queue/${entry.queueEntryId}/connecting`, {}, this.callerHandledErrors)
+          .pipe(map(res => !!res?.success))
+        : of(false)),
+      catchError(() => of(false))
+    );
+  }
+
+  /**
+   * Tell QMS the call connected: -> CALL_CONNECTED (QMS walks an ASSIGNED entry through
+   * CALL_CONNECTING itself). Idempotent on the QMS side. Best-effort, errors are swallowed.
+   */
+  markCallConnected(visitUuid: string): Observable<boolean> {
+    if (!this.isQmsEnabled || !visitUuid) {
+      return of(false);
+    }
+    return this.http.post<{ success: boolean }>(`${this.baseURL}/queue/visit/${visitUuid}/call-connected`, {}, this.callerHandledErrors)
+      .pipe(map(res => !!res?.success), catchError(() => of(false)));
+  }
+
+  /**
+   * Tell QMS the call ended. A connected call becomes CALL_COMPLETED; a call that never
+   * connected (rejected / not picked / cancelled) goes back from CALL_CONNECTING to ASSIGNED.
+   * Idempotent on the QMS side. Best-effort, errors are swallowed.
+   */
+  markCallDisconnected(visitUuid: string, reason?: string): Observable<boolean> {
+    if (!this.isQmsEnabled || !visitUuid) {
+      return of(false);
+    }
+    return this.http.post<{ success: boolean }>(`${this.baseURL}/queue/visit/${visitUuid}/call-disconnected`, reason ? { reason } : {}, this.callerHandledErrors)
+      .pipe(map(res => !!res?.success), catchError(() => of(false)));
+  }
+
+  /**
    * Check whether a visit note can be started.
    *
    * QMS disabled, or the visit is not in the queue / the lookup fails: allow (existing workflow).
