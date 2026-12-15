@@ -22,7 +22,7 @@
       </div>
     </div>
 
-    <div class="col-md-12 p-0 mb-3 patient-sticky-wrap" [class.has-banner]="showVisitInProgressBanner" data-test-id="patientStickyWrap">
+    <div class="col-md-12 p-0 mb-3 patient-sticky-wrap" [class.has-banner]="showVisitInProgressBanner" [class.no-sticky]="isTurnServer" data-test-id="patientStickyWrap">
       <div class="patient-info-main" data-test-id="patientInfoMainContainer">
         <div class="intel-card" data-test-id="patientInfoCard">
           <div class="card-body" data-test-id="patientInfoCardBody">
@@ -497,11 +497,11 @@
                       <!-- Diagnosis -->
                       <ng-container *ngSwitchCase="pvsConstant['diagnostics'].key">
                         <ul class="items-list">
-                          <li *ngFor="let d of diagnostics" [class.ncd-highlight]="appConfigService?.ncd_section && d?.name === 'HbA1c'">
+                          <li *ngFor="let d of diagnostics" [class.ncd-highlight]="appConfigService?.ncd_section && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar')">
                             <div class="list-item">
-                              <label data-test-id="etDiagnosisConDets" [style.font-weight]="d?.name === 'HbA1c' ? 'bold' : null">{{ d?.name | translate }}</label>
+                              <label data-test-id="etDiagnosisConDets" [style.font-weight]="(d?.name === 'HbA1c' || d?.key === 'random_blood_sugar') ? 'bold' : null">{{ d?.name | translate }}</label>
                               <div class="list-item-content" data-test-id="etDiagnosisDataConDets">
-                                <span [style.font-weight]="d?.name === 'HbA1c' ? 'bold' : null">{{ getObsValue(d.uuid, d.key) ? getObsValue(d.uuid, d.key) : ('No information' | translate) }}</span>
+                                <span [style.font-weight]="(d?.name === 'HbA1c' || d?.key === 'random_blood_sugar') ? 'bold' : null">{{ getObsValue(d.uuid, d.key) ? getObsValue(d.uuid, d.key) : ('No information' | translate) }}</span>
                               </div>
                             </div>
                           </li>
