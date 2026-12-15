@@ -190,3 +190,21 @@ button.toast-close-button {
     width: 25em;
   }
 }
+
+/* "Video consultation appointment now" reminder (AppointmentDueWatcherService) */
+.toast-container.toast-top-center .ngx-toastr.appt-due-toast {
+  width: 420px;
+  max-width: 94vw;
+  margin-top: 12px;
+}
+.appt-due-toast__patient {
+  margin: 4px 0 10px;
+}
+.appt-due-toast__join {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #2E1E91;
+  font-weight: 600;
+}
