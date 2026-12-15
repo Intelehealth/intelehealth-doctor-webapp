@@ -47,6 +47,42 @@ describe('VoicedocService', () => {
     req.flush({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } });
   });
 
+  it('lists visit groups with groupBy=visit, page, limit and source', () => {
+    service.listVisitGroups(3, 10, 'webapp').subscribe();
+    const req = http.expectOne(r => r.url === `${base}/transcripts`);
+    expect(req.request.params.get('groupBy')).toBe('visit');
+    expect(req.request.params.get('page')).toBe('3');
+    expect(req.request.params.get('limit')).toBe('10');
+    expect(req.request.params.get('source')).toBe('webapp');
+    req.flush({ success: true, data: { items: [], total: 0, page: 3, limit: 10 } });
+  });
+
+  it('omits source for visit groups when not given', () => {
+    service.listVisitGroups(1, 5).subscribe();
+    const req = http.expectOne(r => r.url === `${base}/transcripts`);
+    expect(req.request.params.has('source')).toBeFalse();
+    req.flush({ success: true, data: { items: [], total: 0, page: 1, limit: 5 } });
+  });
+
+  it('posts feedback to /voicedoc/feedback', () => {
+    let id = '';
+    service.sendFeedback({ visitUuid: 'v', noteObsUuid: 'o', rating: 'flag', reason: 'not_said', comment: 'x' }).subscribe(res => (id = res.data.id));
+    const req = http.expectOne(`${base}/feedback`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ visitUuid: 'v', noteObsUuid: 'o', rating: 'flag', reason: 'not_said', comment: 'x' });
+    req.flush({ success: true, data: { id: 'f1' } }, { status: 201, statusText: 'Created' });
+    expect(id).toBe('f1');
+  });
+
+  it('surfaces 400 and 403 feedback errors to the caller', () => {
+    const statuses: number[] = [];
+    service.sendFeedback({ visitUuid: 'v', rating: 'helpful' }).subscribe({ error: e => statuses.push(e.status) });
+    http.expectOne(`${base}/feedback`).flush({ message: 'bad' }, { status: 400, statusText: 'Bad Request' });
+    service.sendFeedback({ visitUuid: 'v', rating: 'helpful' }).subscribe({ error: e => statuses.push(e.status) });
+    http.expectOne(`${base}/feedback`).flush({ message: 'off' }, { status: 403, statusText: 'Forbidden' });
+    expect(statuses).toEqual([400, 403]);
+  });
+
   it('fetches a single transcript by id', () => {
     let transcript: string = null;
     service.getTranscript('abc/1').subscribe(res => (transcript = res.data.transcript));

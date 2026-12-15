@@ -32,10 +32,19 @@
           </div>
           <mat-progress-bar *ngIf="loading" mode="indeterminate" data-test-id="progressVoiceTranscripts"></mat-progress-bar>
           <div class="mat-elevation-z8">
-            <table mat-table [dataSource]="items" matTableResponsive>
-              <ng-container matColumnDef="startedAt">
-                <th mat-header-cell *matHeaderCellDef>{{ "Date & time" | translate }}</th>
-                <td mat-cell *matCellDef="let element">{{ element.startedAt ? (element.startedAt | date : "dd MMM, yyyy h:mm a") : "-" }}</td>
+            <table mat-table [dataSource]="items" multiTemplateDataRows matTableResponsive>
+              <ng-container matColumnDef="expand">
+                <th mat-header-cell *matHeaderCellDef></th>
+                <td mat-cell *matCellDef="let element">
+                  <button type="button" class="expand-btn" (click)="toggleGroup(element)" [attr.aria-expanded]="isExpanded(element)" [attr.aria-label]="(isExpanded(element) ? 'Collapse attempts' : 'Expand attempts') | translate" data-test-id="btnToggleVisitGroup">
+                    <mat-icon>{{ isExpanded(element) ? "expand_less" : "expand_more" }}</mat-icon>
+                  </button>
+                </td>
+              </ng-container>
+
+              <ng-container matColumnDef="latestStartedAt">
+                <th mat-header-cell *matHeaderCellDef>{{ "Latest attempt" | translate }}</th>
+                <td mat-cell *matCellDef="let element">{{ validDate(element.latestStartedAt) ? (element.latestStartedAt | date : "dd MMM, yyyy h:mm a") : "-" }}</td>
               </ng-container>
 
               <ng-container matColumnDef="patient">
@@ -56,40 +65,39 @@
                 <td mat-cell *matCellDef="let element">{{ element.doctorName || "-" }}</td>
               </ng-container>
 
-              <ng-container matColumnDef="chw">
-                <th mat-header-cell *matHeaderCellDef>{{ "Health worker" | translate }}</th>
-                <td mat-cell *matCellDef="let element">{{ element.chwName || "-" }}</td>
+              <ng-container matColumnDef="attempts">
+                <th mat-header-cell *matHeaderCellDef>{{ "Attempts" | translate }}</th>
+                <td mat-cell *matCellDef="let element" data-test-id="txtVisitAttempts">{{ element.attempts }}</td>
               </ng-container>
 
-              <ng-container matColumnDef="source">
-                <th mat-header-cell *matHeaderCellDef>{{ "Source" | translate }}</th>
-                <td mat-cell *matCellDef="let element">{{ (sourceLabels[element.source] || element.source || "-") | translate }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="duration">
-                <th mat-header-cell *matHeaderCellDef>{{ "Duration" | translate }}</th>
-                <td mat-cell *matCellDef="let element">{{ duration(element.durationSec) }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="chunks">
-                <th mat-header-cell *matHeaderCellDef>{{ "Chunks" | translate }}</th>
-                <td mat-cell *matCellDef="let element">
-                  {{ element.chunksUploaded ?? 0 }}/{{ element.chunksReceived ?? 0 }}
-                  <span class="text-danger sub-text" *ngIf="element.chunksFailed > 0">({{ element.chunksFailed }} {{ "failed" | translate }})</span>
-                </td>
-              </ng-container>
-
-              <ng-container matColumnDef="status">
-                <th mat-header-cell *matHeaderCellDef>{{ "Status" | translate }}</th>
-                <td mat-cell *matCellDef="let element">
-                  <span class="status-chip" [ngClass]="'status-' + element.status">{{ element.status | translate }}</span>
-                </td>
-              </ng-container>
-
-              <ng-container matColumnDef="actions">
-                <th mat-header-cell *matHeaderCellDef></th>
-                <td mat-cell *matCellDef="let element">
-                  <a href="javascript:void(0)" class="view-link" (click)="openDetail(element)" data-test-id="linkViewVoiceTranscript">{{ "View" | translate }}</a>
+              <ng-container matColumnDef="detail">
+                <td mat-cell *matCellDef="let element" [attr.colspan]="displayedColumns.length" class="attempts-cell">
+                  <table class="attempts-table" *ngIf="isExpanded(element)" data-test-id="tableVisitAttempts">
+                    <thead>
+                      <tr data-test-id="rowVoiceTranscriptAttemptHeader">
+                        <th>{{ "Attempt time" | translate }}</th>
+                        <th>{{ "Health worker" | translate }}</th>
+                        <th>{{ "Duration" | translate }}</th>
+                        <th>{{ "Chunks" | translate }}</th>
+                        <th>{{ "Status" | translate }}</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let attempt of element.items" data-test-id="rowVoiceTranscriptAttempt">
+                        <td>{{ validDate(attempt.startedAt) ? (attempt.startedAt | date : "dd MMM, yyyy h:mm a") : "-" }}</td>
+                        <td [class.na]="!attempt.chwName">{{ attempt.chwName || "-" }}</td>
+                        <td [class.na]="duration(attempt.durationSec) === '-'">{{ duration(attempt.durationSec) }}</td>
+                        <td>
+                          {{ attempt.chunksUploaded ?? 0 }}/{{ attempt.chunksReceived ?? 0 }}
+                          <span class="text-danger sub-text" *ngIf="attempt.chunksFailed > 0">({{ attempt.chunksFailed }} {{ "failed" | translate }})</span>
+                        </td>
+                        <td><span class="status-chip" [ngClass]="'status-' + attempt.status">{{ attempt.status | translate }}</span></td>
+                        <td><a href="javascript:void(0)" class="view-link" (click)="openDetail(attempt)" data-test-id="linkViewVoiceTranscript">{{ "View" | translate }}</a></td>
+                      </tr>
+                      <tr *ngIf="!element.items.length"><td colspan="6" data-test-id="txtNoAttempts">{{ "No attempts." | translate }}</td></tr>
+                    </tbody>
+                  </table>
                 </td>
               </ng-container>
 
@@ -108,6 +116,7 @@
 
               <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
               <tr mat-row *matRowDef="let row; columns: displayedColumns" data-test-id="rowVoiceTranscript"></tr>
+              <tr mat-row *matRowDef="let row; columns: ['detail']" class="detail-row" [class.d-none]="!isExpanded(row)"></tr>
             </table>
           </div>
 

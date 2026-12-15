@@ -6,7 +6,7 @@ import { TranslateService } from "@ngx-translate/core";
 import { interval, Subject, Subscription } from "rxjs";
 import { filter, takeUntil } from "rxjs/operators";
 import { PageTitleService } from "src/app/core/page-title/page-title.service";
-import { VoicedocService, VoicedocTranscriptItem } from "src/app/services/voicedoc.service";
+import { VoicedocGroupedListResponse, VoicedocService, VoicedocTranscriptItem, VoicedocVisitGroup } from "src/app/services/voicedoc.service";
 import { getCacheData } from "src/app/utils/utility-functions";
 import { formatDuration, VoiceTranscriptSource, VOICE_TRANSCRIPT_SOURCE_LABELS } from "src/app/utils/voice-transcript";
 import { languages } from "src/config/constant";
@@ -22,13 +22,15 @@ export type VoiceTranscriptLoadState = "ok" | "forbidden" | "error";
   styleUrls: ["./voice-transcripts.component.scss"]
 })
 export class VoiceTranscriptsComponent implements OnInit, OnDestroy {
-  displayedColumns: string[] = ["startedAt", "patient", "visit", "doctor", "chw", "source", "duration", "chunks", "status", "actions"];
+  displayedColumns: string[] = ["expand", "latestStartedAt", "patient", "visit", "doctor", "attempts"];
   sourceOptions: { value: VoiceTranscriptSource; label: string }[] = [
     { value: "webapp", label: "Web" },
     { value: "mobile", label: "Mobile" }
   ];
   sourceLabels: { [key: string]: string } = VOICE_TRANSCRIPT_SOURCE_LABELS;
-  items: VoicedocTranscriptItem[] = [];
+  items: VoicedocVisitGroup[] = [];
+  expanded = new Set<string>();
+  attemptColumns: string[] = ["startedAt", "chw", "duration", "chunks", "status", "actions"];
   total = 0;
   pageIndex = 0;
   pageSize = 10;
@@ -70,7 +72,7 @@ export class VoiceTranscriptsComponent implements OnInit, OnDestroy {
   }
 
   get hasPending(): boolean {
-    return this.items.some(item => item.status === "recording" || item.status === "finalizing");
+    return this.items.some(group => group.items.some(item => item?.status === "recording" || item?.status === "finalizing"));
   }
 
   private get fetching(): boolean {
@@ -101,10 +103,10 @@ export class VoiceTranscriptsComponent implements OnInit, OnDestroy {
   refresh(): void {
     if (this.loading) return;
     this.refreshSub?.unsubscribe();
-    this.refreshSub = this.voicedocService.listTranscripts(this.pageIndex + 1, this.pageSize, this.source).subscribe({
+    this.refreshSub = this.voicedocService.listVisitGroups(this.pageIndex + 1, this.pageSize, this.source).subscribe({
       next: res => {
-        this.items = res?.data?.items ?? [];
-        this.total = res?.data?.total ?? 0;
+        this.items = this.toGroups(res);
+        this.total = this.toTotal(res);
         this.state = "ok";
         this.evaluatePolling();
       },
@@ -118,10 +120,11 @@ export class VoiceTranscriptsComponent implements OnInit, OnDestroy {
     this.listSub?.unsubscribe();
     this.loading = true;
     this.state = "ok";
-    this.listSub = this.voicedocService.listTranscripts(this.pageIndex + 1, this.pageSize, this.source).subscribe({
+    this.expanded.clear();
+    this.listSub = this.voicedocService.listVisitGroups(this.pageIndex + 1, this.pageSize, this.source).subscribe({
       next: res => {
-        this.items = res?.data?.items ?? [];
-        this.total = res?.data?.total ?? 0;
+        this.items = this.toGroups(res);
+        this.total = this.toTotal(res);
         this.loading = false;
         this.evaluatePolling();
       },
@@ -132,6 +135,39 @@ export class VoiceTranscriptsComponent implements OnInit, OnDestroy {
         this.state = err?.status === 403 ? "forbidden" : "error";
       }
     });
+  }
+
+  private toTotal(res: VoicedocGroupedListResponse | null | undefined): number {
+    const total = Number(res?.data?.total);
+    return isNaN(total) ? 0 : total;
+  }
+
+  private toGroups(res: VoicedocGroupedListResponse | null | undefined): VoicedocVisitGroup[] {
+    const raw = res?.data?.items;
+    if (!Array.isArray(raw)) {
+      if (raw !== undefined && raw !== null) console.warn("voice transcripts: grouped items not an array");
+      return [];
+    }
+    return raw.filter(group => !!group && typeof group === "object").map((group, index) => {
+      const nested = Array.isArray(group.items) ? group.items.filter(item => !!item && typeof item === "object") : [];
+      if (!Array.isArray(group.items)) console.warn("voice transcripts: group without items", group.visitUuid);
+      const attempts = Number(group.attempts);
+      return {
+        ...group,
+        visitUuid: typeof group.visitUuid === "string" && group.visitUuid ? group.visitUuid : `unknown-${index}`,
+        attempts: isNaN(attempts) || group.attempts === null || group.attempts === undefined ? nested.length : attempts,
+        items: nested
+      };
+    });
+  }
+
+  isExpanded(group: VoicedocVisitGroup): boolean {
+    return this.expanded.has(group.visitUuid);
+  }
+
+  toggleGroup(group: VoicedocVisitGroup): void {
+    if (this.expanded.has(group.visitUuid)) this.expanded.delete(group.visitUuid);
+    else this.expanded.add(group.visitUuid);
   }
 
   get selectedTabIndex(): number {
@@ -165,8 +201,12 @@ export class VoiceTranscriptsComponent implements OnInit, OnDestroy {
     });
   }
 
+  validDate(value: unknown): boolean {
+    return (typeof value === "string" || typeof value === "number") && !isNaN(new Date(value).getTime());
+  }
+
   shortUuid(uuid: string): string {
-    return uuid ? uuid.slice(0, 8) : "-";
+    return typeof uuid === "string" && uuid ? uuid.slice(0, 8) : "-";
   }
 
   duration(seconds: number): string {

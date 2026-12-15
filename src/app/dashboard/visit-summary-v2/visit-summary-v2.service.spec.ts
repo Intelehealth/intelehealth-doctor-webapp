@@ -123,3 +123,28 @@ describe('VisitSummaryV2Service - Kaleyra call', () => {
     expect(toastr.error).toHaveBeenCalled();
   });
 });
+
+describe('VisitSummaryV2Service AI note prefix', () => {
+  function build(): any {
+    const svc: any = Object.create(VisitSummaryV2Service.prototype);
+    svc.aiddxService = {
+      getDDxPayload: jasmine.createSpy('getDDxPayload').and.returnValue({}),
+      getAIDiagnosis: jasmine.createSpy('getAIDiagnosis').and.returnValue(of({}))
+    };
+    return svc;
+  }
+
+  it('loadAiDiagnosis strips the prefix before building the payload', () => {
+    const svc = build();
+    svc.loadAiDiagnosis({}, { uuid: 'v' }, 'AI generated summary:\nfever', false, true).subscribe();
+    expect(svc.aiddxService.getDDxPayload.calls.mostRecent().args[2]).toBe('fever');
+  });
+
+  it('loadAiDiagnosis does not force recompute for a bare prefix and handles non-strings', () => {
+    const svc = build();
+    svc.loadAiDiagnosis({}, { uuid: 'v' }, 'AI generated summary:', false, true).subscribe();
+    expect(svc.aiddxService.getAIDiagnosis.calls.mostRecent().args[3]).toBe(false);
+    svc.loadAiDiagnosis({}, { uuid: 'v' }, null as any, false, true).subscribe();
+    expect(svc.aiddxService.getDDxPayload.calls.mostRecent().args[2]).toBe('');
+  });
+});

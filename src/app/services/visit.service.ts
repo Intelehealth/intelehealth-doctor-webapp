@@ -227,7 +227,25 @@ export class VisitService {
       let value = JSON.parse(data.value.toString());
       data.value = value["en"];
     }
+    if (data) {
+      data.value = this.restoreEscapedTags(data.value);
+    }
     return data;
+  }
+
+  /**
+  * Some clients save obs text HTML-escaped (&lt;b&gt;, &lt;br/&gt;), which breaks the
+  * '<b>' / '<br/>' based parsing. Restore only these structural tags; every other entity
+  * stays escaped because some callers render the result with bypassSecurityTrustHtml.
+  */
+  private restoreEscapedTags(value: any): any {
+    if (typeof value !== 'string' || !value.includes('&lt;')) {
+      return value;
+    }
+    return value
+      .replace(/&lt;b&gt;/gi, '<b>')
+      .replace(/&lt;\/b&gt;/gi, '</b>')
+      .replace(/&lt;br\s*\/?&gt;/gi, '<br/>');
   }
 
   /**
@@ -239,6 +257,9 @@ export class VisitService {
     if (data?.value_text.toString().startsWith("{")) {
       let value = JSON.parse(data.value_text.toString());
       data.value_text = value["en"];
+    }
+    if (data) {
+      data.value_text = this.restoreEscapedTags(data.value_text);
     }
     return data;
   }

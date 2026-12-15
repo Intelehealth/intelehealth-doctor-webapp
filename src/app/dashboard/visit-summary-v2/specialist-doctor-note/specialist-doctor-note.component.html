@@ -130,7 +130,7 @@
   <div class="vs2-divider"></div>
   <div class="vs2-section-body" *ngIf="!collapsed['note']">
   <div class="vs2-list-item" *ngFor="let n of notes; let i = index">
-    <span class="vs2-detail-label">{{ n.value }}</span>
+    <span class="vs2-detail-label">{{ n.value }}<app-ai-note-label [value]="n.value" [obsUuid]="n.uuid" [visitUuid]="visitUuid || visit?.uuid"></app-ai-note-label></span>
     <mat-icon class="vs2-delete-icon" (click)="deleteNote(i, n.uuid)">delete_outline</mat-icon>
   </div>
 

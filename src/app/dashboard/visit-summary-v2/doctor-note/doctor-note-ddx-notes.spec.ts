@@ -144,5 +144,18 @@ describe('Doctor note DDx notes', () => {
       c.maybeLoadInitialDdx();
       expect(c.loadAiDiagnosis).toHaveBeenCalledWith('ayu\no');
     });
+    it('buildDdxNotes never sends the AI generated summary prefix', () => {
+      const c = makeComponent(makeService([]), {
+        ayuNoteValue: 'ayu',
+        outcomeNotes: [{ value: 'AI generated summary:\nfever 3 days\ncough' }, { value: 'plain' }, { value: null }, {}]
+      });
+      expect(c.buildDdxNotes()).toBe('ayu\nfever 3 days\ncough\nplain');
+      expect(c.buildDdxNotes()).not.toMatch(/ai generated summary/i);
+    });
+
+    it('buildDdxNotes returns empty when the only note is the bare prefix', () => {
+      const c = makeComponent(makeService([]), { outcomeNotes: [{ value: 'AI generated summary:' }] });
+      expect(c.buildDdxNotes()).toBe('');
+    });
   });
 });

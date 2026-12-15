@@ -17,7 +17,7 @@
     <app-aillmddx [patientInfo]="patientInfo" [visit]="visit" (diagnosisSelected)="onAIDiagnosisSelected()"
       (rationaleOpened)="onRationaleOpened($event)"
       (reportIssue)="openReportIssue('ddx')"
-      [existingDiagnosis]="existingDiagnosis" [notes]="patientInteractionNotesForm.value.value"
+      [existingDiagnosis]="existingDiagnosis" [notes]="aiNotes"
       [visitCompleted]="visitCompleted" data-test-id="appAillmddxComponent"></app-aillmddx>
   </ng-container>
   <ng-container>

@@ -79,7 +79,7 @@
           </mat-panel-title>
         </mat-expansion-panel-header>
         <ul class="items-list">
-          <li *ngFor="let n of notes">{{ n.value }}</li>
+          <li *ngFor="let n of notes">{{ n.value }}<app-ai-note-label [value]="n.value" [obsUuid]="n.uuid" [visitUuid]="visit?.uuid"></app-ai-note-label></li>
         </ul>
       </mat-expansion-panel>
 
