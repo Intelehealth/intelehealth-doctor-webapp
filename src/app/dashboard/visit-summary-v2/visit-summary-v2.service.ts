@@ -486,6 +486,7 @@ export class VisitSummaryV2Service {
     const referred = this.obsByConcept(rxEncounters, conceptIds.conceptReferral).length > 0;
     const docName = prescription.doctor.name || '';
     const firstMed = prescription.meds[0];
+    const bpReadings = this.buildBpReadings(encounters);
     return {
       key: visit.uuid,
       title: prescription.diagnosis[0]?.name || cc.chiefComplaints[0] || 'Visit',
@@ -500,7 +501,8 @@ export class VisitSummaryV2Service {
       associatedSymptoms: cc.associatedSymptoms,
       patientHistory: mh.patientHistory,
       familyHistory: mh.familyHistory,
-      vitals: this.buildVitals(encounters),
+      vitals: this.buildVitals(encounters, bpReadings.length > 0),
+      bpReadings,
       diagnostics: this.buildDiagnostics(encounters),
       generalExams: pe.generalExams,
       abdomenFindings: pe.abdomenFindings,
