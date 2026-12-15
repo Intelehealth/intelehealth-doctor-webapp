@@ -9,14 +9,15 @@ import * as pdfMake from 'pdfmake/build/pdfmake';
 import * as pdfFonts from 'pdfmake/build/vfs_fonts';
 import { Observable, Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { conceptIds, doctorDetails, TESTING_FACILITIES, visitTypes } from 'src/config/constant';
+import { conceptIds, doctorDetails, TESTING_FACILITIES, visitTypes, NCD_HIGHLIGHT } from 'src/config/constant';
 import { isNcdEligible } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
 import { DiagnosisModel, DiagnosticName, DiagnosticUnit, EncounterModel, EncounterProviderModel, FollowUpDataModel, MedicineModel, ObsApiResponseModel, ObsModel, PatientHistoryModel, PatientIdentifierModel, PatientModel, PatientRegistrationFieldsModel, PatientVisitSection, PersonAttributeModel, ProviderAttributeModel, ReferralModel, StandardMedicineModel, TestModel, VisitAttributeModel, VisitModel, VitalModel } from 'src/app/model/model';
 (<any>pdfMake).vfs = pdfFonts.pdfMake.vfs;
 import { precription } from "../../utils/base64"
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { calculateBMI, getAge, getFieldValueByLanguage, isFeaturePresent, isValidBase64Image, obsParse, getPatientDisplayId, PatientDisplayId, getPrescriptionSourceEncounterUuids, isNamcoDoctor, getCacheData, splitTestValue } from 'src/app/utils/utility-functions';
-import { checkIsEnabled, VISIT_SECTIONS } from 'src/app/utils/visit-sections';
+import { checkIsEnabled, placeAfter, VISIT_SECTIONS } from 'src/app/utils/visit-sections';
+import { buildBpReadings, BpReading, isBpVital } from 'src/app/utils/bp-readings';
 import diagnostics from '../../core/data/diagnostics';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
@@ -79,6 +80,13 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   logoImageURL: string;
   vitals: VitalModel[] = [];
   hasVitalsEnabled: boolean = false;
+  /** NCD: BP Reading 1..3 + Final Reading (empty for a single-reading visit). */
+  bpReadings: BpReading[] = [];
+  /** Vitals list shown; the single SBP/DBP rows are left out when the BP readings are shown. */
+  shownVitals: VitalModel[] = [];
+  /** Diagnostic tests (Admin > Patient Diagnostics); their results are saved on the Vitals encounter. */
+  diagnosticTests: VitalModel[] = [];
+  hasDiagnosticsEnabled: boolean = false;
   hasPatientOtherEnabled: boolean = false;
   hasPatientAddressEnabled: boolean = false;
 
@@ -103,14 +111,19 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
         this.patientRegFields.push(...this.appConfigService.patient_registration[obj].filter((e: { is_enabled: any; })=>e.is_enabled).map((e: { name: any; })=>e.name));
       });
       this.vitals = [...this.appConfigService.patient_vitals]; 
+      this.shownVitals = this.vitals;
       this.hasVitalsEnabled = this.appConfigService.patient_vitals_section;
+      this.diagnosticTests = [...(this.appConfigService.patient_diagnostics || [])];
+      this.hasDiagnosticsEnabled = !!this.appConfigService.patient_diagnostics_section && this.diagnosticTests.length > 0;
       this.hasPatientAddressEnabled = this.appConfigService?.patient_reg_address;
       this.hasPatientOtherEnabled = this.appConfigService?.patient_reg_other;
       this.pvsConfigs = this.appConfigService.patient_visit_sections?.filter((pvs: { key: string; }) => [
         this.pvsConstant['vitals'].key,
+        this.pvsConstant['diagnostics'].key,
         this.pvsConstant['consultation_details'].key,
         this.pvsConstant['check_up_reason'].key
       ].includes(pvs.key));
+      this.pvsConfigs = placeAfter(this.pvsConfigs, this.pvsConstant['diagnostics'].key, this.pvsConstant['vitals'].key);
     }
 
   ngOnInit(): void {
@@ -301,6 +314,23 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
         this.vitalObs = enc.obs;
       }
     });
+    this.refreshBpReadings();
+  }
+
+  /** NCD BP readings; when present they replace the single SBP/DBP rows of the vitals list. */
+  /** NCD tests highlighted like Visit Summary V2: HbA1c and RBS, when the NCD feature is on. */
+  isNcdHighlight(d: VitalModel): boolean {
+    return !!(this.appConfigService as any)?.ncd_section && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar');
+  }
+
+  /** HbA1c and RBS (the NCD tests) are shown in bold. */
+  isNcdBold(d: VitalModel): boolean {
+    return d?.name === 'HbA1c' || d?.key === 'random_blood_sugar';
+  }
+
+  refreshBpReadings(): void {
+    this.bpReadings = (this.appConfigService as any)?.ncd_section ? buildBpReadings(this.vitalObs) : [];
+    this.shownVitals = this.bpReadings.length ? this.vitals.filter(v => !isBpVital(v.uuid)) : this.vitals;
   }
 
   /**
@@ -733,11 +763,14 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
     * @return {Promise<void>}
     */
   async downloadPrescription(): Promise<void> {
+    // Same green icon as the on-screen Diagnostics section
+    const diagnosticsIcon: string | null = await fetch('assets/svgs/diagnosis-green.svg').then(r => r.ok ? r.text() : null).catch(() => null);
     const userImg: any = await this.toObjectUrl(`${this.baseUrl}/personimage/${this.patient?.person.uuid}`);
     const logo: any = await this.toObjectUrl(`${this.configPublicURL}${this.logoImageURL}`);
     const checkUpReasonConfig = this.pvsConfigs.find((v) => v.key === this.pvsConstant['check_up_reason'].key);
     const isValidSign = this.signature.value && await isValidBase64Image(this.signature.value);
     const vitalsConfig = this.pvsConfigs.find((v) => v.key === this.pvsConstant['vitals'].key); 
+    const diagnosticsConfig = this.pvsConfigs.find((v) => v.key === this.pvsConstant['diagnostics'].key);
     
     let signatureValue = this.signature.value;
     if (signatureValue.includes("amazonaws.com")) {
@@ -887,6 +920,33 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
                           colSpan: 2,
                           ul: [
                             ...this.getRecords('Vitals')
+                          ]
+                        }
+                      ]
+                    ]
+                  },
+                  layout: {
+                    defaultBorder: false
+                  }
+                },
+                '',
+                '',
+                ''
+              ],
+              [
+                {
+                  colSpan: 4,
+                  sectionName:'diagnostics',
+                  table: {
+                    widths: [30, '*'],
+                    headerRows: 1,
+                    body: [
+                      [ (diagnosticsIcon ? { svg: diagnosticsIcon, width: 25, height: 25, border: [false, false, false, true] } : { image: 'diagnosis', width: 25, height: 25, border: [false, false, false, true] }), {text: diagnosticsConfig ? this.getLanguageValue(diagnosticsConfig) : 'Diagnostics', style: 'sectionheader', border: [false, false, false, true] }],
+                      [
+                        {
+                          colSpan: 2,
+                          ul: [
+                            ...this.getRecords('Diagnostics')
                           ]
                         }
                       ]
@@ -1056,6 +1116,7 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
     };
     pdfObj.content[0].table.body = pdfObj.content[0].table.body.filter((section:any)=>{
       if(section[0].sectionName === 'vitals' && (!this.hasVitalsEnabled || !vitalsConfig?.is_enabled )) return false;
+      if(section[0].sectionName === 'diagnostics' && (!this.hasDiagnosticsEnabled || !diagnosticsConfig?.is_enabled)) return false;
       if(section[0].sectionName === 'cheifComplaint' && !checkUpReasonConfig?.is_enabled) return false;
       if(section[0].sectionName === 'followUpInstructions' && !this.isFeatureAvailable('follow-up-instruction')) return false;
       if(section[0].sectionName === 'visitFollowUp' && !this.isFeatureAvailable('visitFollowUp')) return false;
@@ -1185,8 +1246,29 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
         }
         break;
       case visitTypes.VITALS:
-        this.vitals.forEach((v: VitalModel) => {
+        this.shownVitals.forEach((v: VitalModel) => {
           records.push({ text: [{ text: `${v.lang !== null ? this.getLanguageValue(v) : v.name } : `, bold: true }, `${this.getObsValue(v.uuid, v.key) ? this.getObsValue(v.uuid, v.key) : `No information`}`], margin: [0, 5, 0, 5] });        });
+        if (this.bpReadings.length) {
+          // One unbreakable block, so the "Blood Pressure" heading never sits alone at a page end
+          records.push({
+            listType: 'none',
+            unbreakable: true,
+            stack: [
+              { text: 'Blood Pressure', bold: true, margin: [0, 8, 0, 3] },
+              {
+                ul: this.bpReadings.map(r => ({ text: [{ text: `${r.label} : `, bold: true, background: NCD_HIGHLIGHT }, { text: r.value, bold: true, background: NCD_HIGHLIGHT }], margin: [0, 5, 0, 5] })),
+                margin: [-12, 0, 0, 0] // line the bullets up with the vitals list
+              }
+            ]
+          });
+        }
+        break;
+      case 'Diagnostics':
+        this.diagnosticTests.forEach((d: VitalModel) => {
+          const value = this.getObsValue(d.uuid, d.key, this.diagnosticTests);
+          const highlight = this.isNcdHighlight(d) ? { background: NCD_HIGHLIGHT } : {};
+          records.push({ text: [{ text: `${d.lang !== null ? this.getLanguageValue(d) : d.name} : `, bold: true, ...highlight }, { text: `${value ? value : 'No information'}`, bold: this.isNcdBold(d), ...highlight }], margin: [0, 5, 0, 5] });
+        });
         break;
       case 'followUpInstructions':
         if (this.followUpInstructions) {
@@ -1230,11 +1312,11 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   * @param {string} uuid - Vital uuid
   * @return {any} - Obs value
   */
-  getObsValue(uuid: string, key?: string): any {
+  getObsValue(uuid: string, key?: string, config: VitalModel[] = this.vitals): any {
     const v = this.vitalObs.find(e => e.concept.uuid === uuid);
     const value = v?.value ? ( typeof v.value == 'object') ? v.value?.display : v.value : null;
     if(!value && key === 'bmi') {
-     return calculateBMI(this.vitals, this.vitalObs);
+     return calculateBMI(config, this.vitalObs);
     }
     return value
   }
@@ -1492,6 +1574,9 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   }
 
   checkIsVisibleSection(pvsConfig: { key: string; is_enabled: boolean; }) {
+    if (pvsConfig.key === this.pvsConstant['diagnostics'].key) {
+      return { is_enabled: !!pvsConfig.is_enabled && this.hasDiagnosticsEnabled, expanded: true };
+    }
     return checkIsEnabled(pvsConfig.key, 
       pvsConfig.is_enabled, {
       visitNotePresent: this.visitNotePresent,
