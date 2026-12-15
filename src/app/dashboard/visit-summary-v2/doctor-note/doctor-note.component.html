@@ -293,7 +293,7 @@
   </ng-container>
 
   <div class="vs2-dx-search">
-    <mat-icon class="vs2-dx-search-icon">search</mat-icon>
+    <img class="vs2-dx-search-icon" src="assets/svgs/search-field.svg" alt="" />
     <input class="vs2-dx-search-input" type="text" [ngModel]="diagnosisSearchTerm"
       [ngModelOptions]="{ standalone: true }" (ngModelChange)="onDiagnosisSearch($event)"
       placeholder="Type to search diagnosis" />
@@ -462,7 +462,7 @@
   </ng-container>
 
   <div class="vs2-dx-search">
-    <mat-icon class="vs2-dx-search-icon">search</mat-icon>
+    <img class="vs2-dx-search-icon" src="assets/svgs/search-field.svg" alt="" />
     <input class="vs2-dx-search-input" type="text" [ngModel]="medicineSearchTerm"
       [ngModelOptions]="{ standalone: true }" (ngModelChange)="onMedicineSearch($event)"
       placeholder="Type to search medication" />
@@ -617,7 +617,7 @@
   </div>
 
   <div class="vs2-dx-search">
-    <mat-icon class="vs2-dx-search-icon">search</mat-icon>
+    <img class="vs2-dx-search-icon" src="assets/svgs/search-field.svg" alt="" />
     <input class="vs2-dx-search-input" type="text" [ngModel]="adviceSearchTerm"
       [ngModelOptions]="{ standalone: true }" (ngModelChange)="onAdviceSearch($event)"
       placeholder="Type to search advice or type custom advice" />
@@ -696,7 +696,7 @@
   </ng-container>
 
   <div class="vs2-dx-search">
-    <mat-icon class="vs2-dx-search-icon">search</mat-icon>
+    <img class="vs2-dx-search-icon" src="assets/svgs/search-field.svg" alt="" />
     <input class="vs2-dx-search-input" type="text" [ngModel]="testSearchTerm"
       [ngModelOptions]="{ standalone: true }" (ngModelChange)="onTestSearch($event)"
       placeholder="Type to search test or type custom test" />
@@ -735,7 +735,8 @@
   [visitNoteUuid]="visitNoteUuid"
   [referrals]="referrals"
   [visitReferred]="visitReferred"
-  [prescriptionShared]="prescriptionShared">
+  [prescriptionShared]="prescriptionShared"
+  (namcoSelected)="onNamcoSelected()">
 </app-namco-referral-out>
 
 <section id="section-dn-referral" class="vs2-section-card" *ngIf="!namcoReferralEnabled">

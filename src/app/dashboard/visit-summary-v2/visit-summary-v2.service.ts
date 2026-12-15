@@ -606,6 +606,7 @@ export class VisitSummaryV2Service {
     const referred = this.obsByConcept(rxEncounters, conceptIds.conceptReferral).length > 0;
     const docName = prescription.doctor.name || '';
     const firstMed = prescription.meds[0];
+    const bpReadings = this.buildBpReadings(encounters);
     return {
       key: visit.uuid,
       title: prescription.diagnosis[0]?.name || cc.chiefComplaints[0] || 'Visit',
@@ -620,7 +621,8 @@ export class VisitSummaryV2Service {
       associatedSymptoms: cc.associatedSymptoms,
       patientHistory: mh.patientHistory,
       familyHistory: mh.familyHistory,
-      vitals: this.buildVitals(encounters),
+      vitals: this.buildVitals(encounters, bpReadings.length > 0),
+      bpReadings,
       diagnostics: this.buildDiagnostics(encounters),
       generalExams: pe.generalExams,
       abdomenFindings: pe.abdomenFindings,
@@ -1615,11 +1617,13 @@ export class VisitSummaryV2Service {
     if (!this.appConfigService.patient_diagnostics_section) { return []; }
     const vitalObs = this.getVitalObs(encounters);
     const config: VitalModel[] = [...(this.appConfigService.patient_diagnostics || [])];
+    // HbA1c and RBS drive the NCD flow, so they stand out.
+    const isNcdTest = (d: VitalModel) => d.name === 'HbA1c' || d.key === 'random_blood_sugar';
     return config.map(d => ({
       label: d.name,
       value: this.getObsValue(d.uuid, d.key, vitalObs, config) || 'No information',
       bold: d.name === 'HbA1c',
-      highlight: !!this.appConfigService.ncd_section && d.name === 'HbA1c'
+      highlight: !!this.appConfigService.ncd_section && isNcdTest(d)
     }));
   }
 

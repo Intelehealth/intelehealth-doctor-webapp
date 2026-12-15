@@ -75,6 +75,8 @@ export interface PastVisit {
   patientHistory: DetailRow[];
   familyHistory: DetailRow[];
   vitals: VitalCell[];
+  /** NCD: BP Reading 1..3 + Final Reading (empty when NCD is off). */
+  bpReadings: VitalCell[];
   diagnostics: VitalCell[];
   generalExams: DetailRow[];
   abdomenFindings: string[];
