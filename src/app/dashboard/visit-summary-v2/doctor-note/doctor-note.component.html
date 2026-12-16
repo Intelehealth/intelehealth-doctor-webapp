@@ -942,7 +942,7 @@
   </div>
 </section>
 
-<!-- ABDM: doctor's additional documents (shared as "Health Document"); renders only when abha_section is on -->
+<!-- ABDM: doctor's additional documents (shared as "Health Document"); renders only when ABDM M2 is on (abha_section + 'abdmM2' in FEATURES_LIST) -->
 <app-abdm-doctor-documents layout="section"
   [patientUuid]="patientUuid" [visitUuid]="visitUuid" [encounterUuid]="visitNoteUuid"
   [readonly]="visitCompleted || visitReferred">
