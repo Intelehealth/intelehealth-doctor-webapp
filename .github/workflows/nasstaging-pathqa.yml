@@ -10,13 +10,20 @@ on:
           - all
           - nasstaging
           - pathqa
+      runner:
+        description: "Runner to use"
+        type: choice
+        default: github-hosted
+        options:
+          - github-hosted
+          - self-hosted
   push:
     branches:
       - staging_master
 
 jobs:
   set-matrix:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     outputs:
       targets: ${{ steps.set.outputs.targets }}
     steps:
@@ -31,7 +38,7 @@ jobs:
 
   build-and-deploy:
     needs: set-matrix
-    runs-on: ${{ matrix.target == 'pathqa' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted","linux","x64"]') || (matrix.target == 'pathqa' && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     strategy:
       fail-fast: false
       matrix:
@@ -82,24 +89,29 @@ jobs:
           DEPLOY_HOST: ${{ steps.resolve.outputs.host }}
           REMOTE_USER: ${{ secrets.REMOTE_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_DIR: ${{ runner.temp }}/deploy-ssh
         run: |
           if [ -z "$DEPLOY_HOST" ] || [ -z "$REMOTE_USER" ] || [ -z "$SSH_PRIVATE_KEY" ]; then
             echo "Missing required deployment environment variables. Check DEPLOY_HOST, REMOTE_USER, and SSH_PRIVATE_KEY." >&2
             exit 1
           fi
 
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
+          mkdir -p "$SSH_DIR"
+          chmod 700 "$SSH_DIR"
+          echo "$SSH_PRIVATE_KEY" > "$SSH_DIR/id_rsa"
+          chmod 600 "$SSH_DIR/id_rsa"
 
-          if ! ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null; then
+          if ! ssh-keyscan -H "$DEPLOY_HOST" >> "$SSH_DIR/known_hosts" 2>/dev/null; then
             echo "Unable to resolve or connect to host '$DEPLOY_HOST'. Verify the hostname or use the server IP directly in the secret." >&2
             exit 1
           fi
 
-          chmod 644 ~/.ssh/known_hosts
-          scp -i ~/.ssh/id_rsa -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$REMOTE_USER@$DEPLOY_HOST:/home/ubuntu/deploy/webapp/.env" .env
+          chmod 644 "$SSH_DIR/known_hosts"
+          scp -i "$SSH_DIR/id_rsa" -o "UserKnownHostsFile=$SSH_DIR/known_hosts" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$REMOTE_USER@$DEPLOY_HOST:/home/ubuntu/deploy/webapp/.env" .env
+
+      - name: Set up QEMU for cross-arch build
+        if: inputs.runner == 'self-hosted' && steps.resolve.outputs.platform == 'linux/arm64'
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -123,20 +135,21 @@ jobs:
           DEPLOY_HOST: ${{ steps.resolve.outputs.host }}
           REMOTE_USER: ${{ secrets.REMOTE_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_DIR: ${{ runner.temp }}/deploy-ssh
         run: |
           if [ -z "$DEPLOY_HOST" ] || [ -z "$REMOTE_USER" ] || [ -z "$SSH_PRIVATE_KEY" ]; then
             echo "Missing required deployment environment variables." >&2
             exit 1
           fi
 
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          chmod 644 ~/.ssh/known_hosts
+          mkdir -p "$SSH_DIR"
+          chmod 700 "$SSH_DIR"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$SSH_DIR/id_rsa"
+          chmod 600 "$SSH_DIR/id_rsa"
+          ssh-keyscan -H "$DEPLOY_HOST" >> "$SSH_DIR/known_hosts" 2>/dev/null
+          chmod 644 "$SSH_DIR/known_hosts"
 
-          SSH_OPTS=(-i ~/.ssh/id_rsa -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=10)
+          SSH_OPTS=(-i "$SSH_DIR/id_rsa" -o "UserKnownHostsFile=$SSH_DIR/known_hosts" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=10)
 
           echo "Checking destination and disk space on $DEPLOY_HOST"
           ssh "${SSH_OPTS[@]}" "$REMOTE_USER@$DEPLOY_HOST" 'set -e
@@ -176,3 +189,11 @@ jobs:
               --env-file /home/ubuntu/deploy/webapp/.env \
               intelehealth-webapp:latest
             rm /home/ubuntu/deploy/webapp/webapp_image.tar.gz
+
+      - name: Clean up runner
+        if: always()
+        env:
+          SSH_DIR: ${{ runner.temp }}/deploy-ssh
+        run: |
+          rm -rf "$SSH_DIR" .env webapp_image.tar.gz
+          docker image rm intelehealth-webapp:latest >/dev/null 2>&1 || true
