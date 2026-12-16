@@ -1,4 +1,4 @@
-import { languages, visitTypes, doctorDetails } from "src/config/constant";
+import { languages, visitTypes, doctorDetails, TESTING_FACILITIES } from "src/config/constant";
 import * as moment from 'moment';
 import { EncounterModel, PatientIdentifierModel, PatientModel, ProviderAttributeModel } from '../model/model';
 import { DecimalPipe } from "@angular/common";
@@ -398,4 +398,24 @@ export function getPatientDisplayId(patient: PatientModel): PatientDisplayId {
   const openMrsId = patient?.identifiers?.find((idf) => idf.identifierType?.display === 'OpenMRS ID')?.identifier
     || patient?.identifiers?.find((idf) => !idf.identifierType)?.identifier;
   return openMrsId ? { id: openMrsId, label: 'OpenMRS ID' } : { id: '', label: 'TMH Case Number' };
+}
+
+/**
+ * Split a Test obs value "<Testing Facility>:<Test>". A listed facility is matched first; otherwise
+ * the text before the first ":" is a facility the doctor typed in. facility is undefined for a value
+ * without any "<facility>:" prefix (tests saved before the Test section had facilities); name is
+ * then the whole value.
+ */
+
+export function splitTestValue(value: any): { facility?: string; name: string } {
+  const text = `${value ?? ''}`;
+  const facility = TESTING_FACILITIES.find(f => text.startsWith(`${f}:`));
+  if (facility) { return { facility, name: text.slice(facility.length + 1).trim() }; }
+  const i = text.indexOf(':');
+  if (i > 0) {
+    const custom = text.slice(0, i).trim();
+    const name = text.slice(i + 1).trim();
+    if (custom && name) { return { facility: custom, name }; }
+  }
+  return { name: text.trim() };
 }

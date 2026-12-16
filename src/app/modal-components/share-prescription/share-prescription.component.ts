@@ -1,6 +1,7 @@
 import { Component, Inject } from '@angular/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ReferralModel } from 'src/app/model/model';
+import { MobilabBooking } from 'src/app/services/mobilab.service';
 
 @Component({
   selector: 'app-share-prescription',
@@ -10,6 +11,8 @@ import { ReferralModel } from 'src/app/model/model';
 export class SharePrescriptionComponent {
   isRapidCompletion: boolean = false;
   namcoReferral: ReferralModel = null;
+  /** Mobilab tests that Confirm also books (one Confirm for the booking and the share). */
+  mobilabBooking: MobilabBooking = null;
 
   constructor(@Inject(MAT_DIALOG_DATA) public data: any,
   private dialogRef: MatDialogRef<SharePrescriptionComponent>) {
@@ -19,6 +22,9 @@ export class SharePrescriptionComponent {
     }
     if (data && data.namcoReferral) {
       this.namcoReferral = data.namcoReferral;
+    }
+    if (data && data.mobilabBooking) {
+      this.mobilabBooking = data.mobilabBooking;
     }
   }
 

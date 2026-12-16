@@ -4,7 +4,8 @@ import { catchError, map, switchMap } from 'rxjs/operators';
 import { tap } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { visitTypes, conceptIds, doctorDetails, visitAttributeTypes } from 'src/config/constant';
-import { calculateBMI, convertCelsiusToFahrenheit, getCacheData, getPrescriptionSourceEncounterUuids } from 'src/app/utils/utility-functions';
+import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
+import { calculateBMI, convertCelsiusToFahrenheit, getAge, getCacheData, getPrescriptionSourceEncounterUuids } from 'src/app/utils/utility-functions';
 import { NgxRolesService } from 'ngx-permissions';
 import { ToastrService } from 'ngx-toastr';
 import { ProviderService } from 'src/app/services/provider.service';
@@ -22,20 +23,21 @@ import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { AiddxService, AiTxService } from 'aiddx-library';
 import {
-  AiDiagnosisResult, AiDiagnosisSuggestion, AiFollowUp, AiMedicationSuggestion, AiTreatmentResult, AyuSuggestedQuestion,
-  ComplaintDetail, DetailRow, DocItem, KaleyraCallContext, Patient, PastVisit, PrescriptionData, SuggestionLikelihood,
+  AiDiagnosisGroup, AiDiagnosisGroupMember, AiDiagnosisResult, AiDiagnosisSuggestion, AiDiagnosisToSeparate, AiFollowUp, AiMedicationSuggestion, AiTreatmentResult, AyuSuggestedQuestion,
+  ComplaintDetail, DetailRow, DocItem, ImageItem, KaleyraCallContext, Patient, PastVisit, PrescriptionData, SuggestionLikelihood,
   SymptomGroup, TimelineGroup, VitalCell
 } from './visit-summary-v2.models';
 import {
   ADVICE_SEARCH_MAX_RESULTS, ADVICE_SEARCH_MIN_LENGTH, AI_CONFIDENCE_HIGH, AI_CONFIDENCE_MODERATE,
   DEFAULT_MEDICINE_DURATION_UNIT, DURATION_UNIT_IN_DAYS
 } from './doctor-note/doctor-note.constants';
+import { isNcdScreeningEncounter, NcdScreening, ncdPhotoObsUuids, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
 
 export interface DraftDiagnosis { name: string; type: string; status: string; code: string; uuid: string; }
 export interface DiagnosisOption { name: string; code: string; }
 export interface DraftMedication { drug: string; dose: string; durationNo: string; durationUnit: string; instructRemark: string; frequency: string; uuid: string; }
 export interface DraftAdvice { value: string; uuid: string; }
-export interface DraftTest { value: string; uuid: string; }
+export interface DraftTest { value: string; uuid: string; comment?: string; }
 export interface DraftReferral { speciality: string; facility: string; priority: string; reason: string; uuid: string; }
 export interface DraftFollowUp { wantFollowUp: boolean; date: string; time: string; reason: string; type: string; uuid: string; }
 export interface DraftTextItem { value: string; uuid: string; }
@@ -87,9 +89,11 @@ export interface CurrentVisitData {
   diagnostics: VitalCell[];
   generalExams: DetailRow[];
   abdomenFindings: string[];
-  eyeImages: string[];
+  eyeImages: ImageItem[];
   additionalNote: string;
   documents: DocItem[];
+  ncdScreening: NcdScreening | null;
+  bpReadings: VitalCell[];
 }
 
 /** Marker the old non-AI Visit Summary puts in front of an additional instruction's value. */
@@ -99,7 +103,6 @@ const VISIT_NOTE_ENCOUNTER_TYPE = 'd7151f82-c1f3-4152-a605-2f9ea7414a79';
 const SPECIALIST_VISIT_NOTE_ENCOUNTER_TYPE = '086f323a-b90b-49aa-a3ca-fb9ed8ab7426';
 const REFERRAL_ENCOUNTER_TYPE = '95f4ae7f-6caa-4c66-950f-7f3d6072ce56';
 const ROUTING_SPECIALIZATION_ATTRIBUTE_TYPE = '8128ee6a-af76-4c79-8c99-b7de54e13f8d';
-
 @Injectable({ providedIn: 'root' })
 export class VisitSummaryV2Service {
   private baseURL = environment.baseURL;
@@ -261,8 +264,8 @@ export class VisitSummaryV2Service {
   }
 
   loadAiDiagnosis(patientInfo: PatientModel, visit: VisitModel, notes = '', prescriptionShared = false, recompute = false, force = false): Observable<AiDiagnosisResult> {
-    const casehistory = this.aiddxService.getDDxPayload(patientInfo, visit, notes);
-    return this.aiddxService.getAIDiagnosis(casehistory, visit?.uuid, prescriptionShared, recompute && (force || !!notes.trim())).pipe(
+    const casehistory = this.aiddxService.getDDxPayload(patientInfo, visit, stripAiNotePrefix(notes));
+    return this.aiddxService.getAIDiagnosis(casehistory, visit?.uuid, prescriptionShared, recompute && (force || !!stripAiNotePrefix(notes).trim())).pipe(
       map((res: any) => this.buildAiDiagnosisResult(res))
     );
   }
@@ -270,15 +273,17 @@ export class VisitSummaryV2Service {
   private buildAiDiagnosisResult(res: any): AiDiagnosisResult {
     const results = res?.result?.data?.result || [];
     const questions = res?.result?.data?.further_questions || [];
+    const suggestions: AiDiagnosisSuggestion[] = results.map((r: any) => ({
+      name: r?.diagnosis || '',
+      likelihood: this.mapLikelihood(r?.likelihood),
+      confidence: this.mapProbability(r?.probability),
+      reasons: this.buildRationale(r)
+    })).filter((s: AiDiagnosisSuggestion) => !!s.name);
     return {
       summary: res?.conclusion || res?.result?.data?.conclusion || '',
       raw: results,
-      suggestions: results.map((r: any) => ({
-        name: r?.diagnosis || '',
-        likelihood: this.mapLikelihood(r?.likelihood),
-        confidence: this.mapProbability(r?.probability),
-        reasons: this.buildRationale(r)
-      })).filter((s: AiDiagnosisSuggestion) => !!s.name),
+      suggestions,
+      groups: this.buildDiagnosisGroups(res?.result?.data?.differential_groups, suggestions),
       questions: questions.map((q: any) => {
         const key = Object.keys(q || {})[0] || '';
         const text = q?.[key] || '';
@@ -291,6 +296,123 @@ export class VisitSummaryV2Service {
         };
       }).filter((q: AyuSuggestedQuestion) => !!q.question)
     };
+  }
+
+  private buildDiagnosisGroups(input: any, suggestions: AiDiagnosisSuggestion[]): AiDiagnosisGroup[] {
+    let raw = input;
+    if (raw === null || raw === undefined || raw === '') { return []; }
+    if (typeof raw === 'string') {
+      try {
+        raw = JSON.parse(raw);
+      } catch {
+        console.warn('[VS2 DDx groups] malformed JSON string, groups ignored');
+        return [];
+      }
+    }
+    if (!Array.isArray(raw)) {
+      console.warn('[VS2 DDx groups] not an array, groups ignored');
+      return [];
+    }
+    const num = (v: any): number | null => {
+      const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+      return isNaN(n) || !isFinite(n) ? null : n;
+    };
+    const percent = (v: number | null): number | null => (v === null ? null : Math.min(100, Math.max(0, Math.round(v * 100))));
+    const text = (v: any): string => (typeof v === 'string' ? v.trim() : '');
+    const byName = new Map<string, AiDiagnosisSuggestion>();
+    suggestions.forEach(s => {
+      const key = s.name.trim().toLowerCase();
+      if (!byName.has(key)) { byName.set(key, s); }
+    });
+    let droppedItems = 0;
+    let droppedGroups = 0;
+    let invalidFamilyPercent = 0;
+    let invalidMemberPercent = 0;
+    const built: { group: AiDiagnosisGroup; weight: number; index: number; rank: number }[] = [];
+    raw.forEach((g: any, index: number) => {
+      const family = text(g?.family);
+      if (!g || typeof g !== 'object' || !family || !Array.isArray(g.diagnoses)) {
+        droppedGroups++;
+        return;
+      }
+      const members: AiDiagnosisGroupMember[] = [];
+      g.diagnoses.forEach((d: any) => {
+        const name = text(d?.diagnosis);
+        if (!name) {
+          droppedItems++;
+          return;
+        }
+        const existing = byName.get(name.toLowerCase());
+        const why = text(d?.why_above_next);
+        const whyTidy = this.tidyFindings(why.split(';')).join(', ');
+        const suggestion: AiDiagnosisSuggestion = existing || {
+          name,
+          likelihood: this.mapLikelihood('low'),
+          confidence: null,
+          reasons: why ? [why] : []
+        };
+        const inFamilyPercent = percent(num(d?.probability_in_family));
+        if (inFamilyPercent === null) { invalidMemberPercent++; }
+        members.push({ suggestion, inFamilyPercent, whyAboveNext: whyTidy });
+      });
+      if (!members.length) {
+        droppedGroups++;
+        return;
+      }
+      const conf = (m: AiDiagnosisGroupMember): number => (m.suggestion.confidence === null ? -1 : m.suggestion.confidence);
+      members.sort((a, b) => ((b.inFamilyPercent ?? -1) - (a.inFamilyPercent ?? -1)) || (conf(b) - conf(a)));
+      const toSeparate: AiDiagnosisToSeparate[] = (Array.isArray(g.to_separate) ? g.to_separate : [])
+        .map((t: any) => ({ ask: text(t?.ask), favours: text(t?.favours), rate: text(t?.rate) }))
+        .filter((t: AiDiagnosisToSeparate) => !!t.ask);
+      const whyFamily: string[] = this.tidyFindings(Array.isArray(g.why_family) ? g.why_family : []);
+      const weight = num(g.family_probability);
+      if (weight === null) { invalidFamilyPercent++; }
+      const rank = num(g.rank);
+      built.push({
+        group: { family, familyPercent: percent(weight) ?? 0, lessLikely: g.less_likely === true, whyFamily, toSeparate, members },
+        weight: weight ?? -1,
+        index,
+        rank: rank === null ? Number.MAX_SAFE_INTEGER : rank
+      });
+    });
+    if (droppedItems || droppedGroups || invalidFamilyPercent || invalidMemberPercent) {
+      console.warn(`[VS2 DDx groups] invalid entries: groups dropped=${droppedGroups}, diagnoses dropped=${droppedItems}, family percent missing=${invalidFamilyPercent}, in-family percent missing=${invalidMemberPercent}, kept groups=${built.length}`);
+    }
+    return built.sort((a, b) => (b.weight - a.weight) || (a.rank - b.rank) || (a.index - b.index)).map(b => b.group);
+  }
+
+  tidyFinding(token: string): string | null {
+    if (typeof token !== 'string') { return null; }
+    const t = token.trim();
+    const lower = t.toLowerCase();
+    if (!t || lower.startsWith('age:') || lower === 'pregnancy: not pregnant' || lower === 'allergies: no known allergies') { return null; }
+    const vital = /^vital:([^:]+):\s*(.*)$/i.exec(t);
+    if (vital) {
+      const name = vital[1].trim();
+      const value = vital[2].trim();
+      if (!name) { return null; }
+      const label = name.length <= 4 ? name.toUpperCase() : name.charAt(0).toUpperCase() + name.slice(1);
+      return value ? `${label} ${value}` : label;
+    }
+    const parts = t.split(':');
+    if (parts.length === 2 && parts[0].trim() && parts[1].trim()) {
+      return `${parts[0].trim()} (${parts[1].trim()})`;
+    }
+    return t;
+  }
+
+  private tidyFindings(tokens: any[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    tokens.forEach(token => {
+      const tidy = this.tidyFinding(token);
+      if (tidy === null) { return; }
+      const key = tidy.toLowerCase();
+      if (seen.has(key)) { return; }
+      seen.add(key);
+      out.push(tidy);
+    });
+    return out;
   }
 
   private mapProbability(value: any): number | null {
@@ -484,6 +606,7 @@ export class VisitSummaryV2Service {
     const referred = this.obsByConcept(rxEncounters, conceptIds.conceptReferral).length > 0;
     const docName = prescription.doctor.name || '';
     const firstMed = prescription.meds[0];
+    const bpReadings = this.buildBpReadings(encounters);
     return {
       key: visit.uuid,
       title: prescription.diagnosis[0]?.name || cc.chiefComplaints[0] || 'Visit',
@@ -498,11 +621,12 @@ export class VisitSummaryV2Service {
       associatedSymptoms: cc.associatedSymptoms,
       patientHistory: mh.patientHistory,
       familyHistory: mh.familyHistory,
-      vitals: this.buildVitals(encounters),
+      vitals: this.buildVitals(encounters, bpReadings.length > 0),
+      bpReadings,
       diagnostics: this.buildDiagnostics(encounters),
       generalExams: pe.generalExams,
       abdomenFindings: pe.abdomenFindings,
-      eyeImages: this.imageSrcsFromEncounters(encounters, conceptIds.conceptPhysicalExamination),
+      eyeImages: this.imageSrcsFromEncounters(encounters.filter(e => !isNcdScreeningEncounter(e)), conceptIds.conceptPhysicalExamination),
       documents: this.docsFromEncounters(encounters)
     };
   }
@@ -629,13 +753,13 @@ export class VisitSummaryV2Service {
     return out;
   }
 
-  private imageSrcsFromEncounters(encounters: EncounterModel[], conceptUuid: string): string[] {
-    return this.obsByConcept(encounters, conceptUuid).map(o => `${this.baseURL}/obs/${o.uuid}/value`);
+  private imageSrcsFromEncounters(encounters: EncounterModel[], conceptUuid: string): ImageItem[] {
+    return this.obsByConcept(encounters, conceptUuid).map(o => ({ src: `${this.baseURL}/obs/${o.uuid}/value`, comment: o.comment || '' }));
   }
 
   private docsFromEncounters(encounters: EncounterModel[]): DocItem[] {
     return this.obsByConcept(encounters, conceptIds.conceptAdditionlDocument)
-      .map(o => ({ type: 'image' as const, src: `${this.baseURL}/obs/${o.uuid}/value` }));
+      .map(o => ({ type: 'image' as const, src: `${this.baseURL}/obs/${o.uuid}/value`, comment: o.comment || '' }));
   }
 
   private time(d: any): number { const t = new Date(d).getTime(); return isNaN(t) ? 0 : t; }
@@ -796,7 +920,7 @@ export class VisitSummaryV2Service {
   private parseTests(res: ObsApiResponseModel, visitUuid: string): DraftTest[] {
     return (res.results || [])
       .filter((obs: ObsModel) => obs.encounter?.visit?.uuid === visitUuid)
-      .map((obs: ObsModel) => ({ value: obs.value, uuid: obs.uuid || '' }));
+      .map((obs: ObsModel) => ({ value: obs.value, uuid: obs.uuid || '', comment: (obs as any).comment || '' }));
   }
 
   private parseReferrals(res: ObsApiResponseModel, visitUuid: string): DraftReferral[] {
@@ -1276,7 +1400,8 @@ export class VisitSummaryV2Service {
     const encounters = visit.encounters || [];
     const clinicName = visit.location?.display || '';
     const visitStatus = this.getVisitStatus(encounters);
-    const vitals = this.buildVitals(encounters);
+    const bpReadings = this.buildBpReadings(encounters);
+    const vitals = this.buildVitals(encounters, bpReadings.length > 0);
     const { chiefComplaints, complaintDetails, associatedSymptoms } = this.parseCheckUpReason(encounters);
     const { generalExams, abdomenFindings } = this.parsePhysicalExam(encounters);
     const { patientHistory, familyHistory } = this.parseMedicalHistory(encounters);
@@ -1318,11 +1443,13 @@ export class VisitSummaryV2Service {
       diagnostics: this.buildDiagnostics(encounters),
       generalExams,
       abdomenFindings,
-      eyeImages: this.buildImageSources(eyeImagesRes, visit.uuid),
+      eyeImages: this.buildImageSources(eyeImagesRes, visit.uuid, ncdPhotoObsUuids(encounters)),
       additionalNote: this.appConfigService.patient_visit_summary?.notes_section
         ? ((visit.attributes || []).find((a: any) => a.attributeType?.display === 'AdditionalNote')?.value || '')
         : '',
-      documents: this.buildDocuments(docsRes, visit.uuid)
+      documents: this.buildDocuments(docsRes, visit.uuid),
+      ncdScreening: this.appConfigService.ncd_section ? parseNcdScreening(encounters) : null,
+      bpReadings
     };
   }
 
@@ -1350,7 +1477,7 @@ export class VisitSummaryV2Service {
       tag: isPregnant ? 'Pregnant' : '',
       openMrsId: this.patientIdentifier(patient, 'OpenMRS ID'),
       avatar: `${this.baseURL}/personimage/${p?.uuid}`,
-      age: p?.age != null ? `${p.age} Years` : '',
+      age: (p?.birthdate && getAge(p.birthdate)) || (p?.age != null ? `${p.age} years` : ''),
       weight: weightVital?.value ? `${weightVital.value}Kg` : '',
       allergies: allergyNames.slice(0, 2),
       extraAllergiesCount: Math.max(allergyNames.length - 2, 0),
@@ -1450,10 +1577,10 @@ export class VisitSummaryV2Service {
     return '';
   }
 
-  private buildVitals(encounters: EncounterModel[]): VitalCell[] {
+  private buildVitals(encounters: EncounterModel[], hideBp = false): VitalCell[] {
     const vitalObs = this.getVitalObs(encounters);
     const config: VitalModel[] = [...(this.appConfigService.patient_vitals || [])];
-    return config.map(v => {
+    return config.filter(v => !(hideBp && [conceptIds.conceptBpSystolic, conceptIds.conceptBpDiastolic].includes(v.uuid))).map(v => {
       const value = this.getObsValue(v.uuid, v.key, vitalObs, config);
       return {
         label: v.name,
@@ -1462,15 +1589,41 @@ export class VisitSummaryV2Service {
     });
   }
 
+  /**
+  * NCD: BP Reading 1..3 + Final Reading. The SBP/DBP obs on the Vitals encounter carry the reading
+  * number in their comment ("1", "2", "3"); the highest number is the final reading.
+  * Empty for a normal single-reading visit (no comment) or when the NCD feature is off.
+  */
+  private buildBpReadings(encounters: EncounterModel[]): VitalCell[] {
+    if (!this.appConfigService.ncd_section) { return []; }
+    const readings: { [n: number]: { sbp?: any; dbp?: any } } = {};
+    this.getVitalObs(encounters).forEach(o => {
+      const n = Number(o.comment);
+      if (!n) { return; }
+      if (o.concept?.uuid === conceptIds.conceptBpSystolic) { readings[n] = { ...readings[n], sbp: o.value }; }
+      if (o.concept?.uuid === conceptIds.conceptBpDiastolic) { readings[n] = { ...readings[n], dbp: o.value }; }
+    });
+    const numbers = Object.keys(readings).map(Number);
+    if (!numbers.length) { return []; }
+    const bp = (n: number) => readings[n] ? `${readings[n].sbp ?? '-'}/${readings[n].dbp ?? '-'} mmHg` : 'Not taken';
+    return [
+      ...[1, 2, 3].map(n => ({ label: `BP Reading ${n}`, value: bp(n) })),
+      { label: 'Final Reading', value: bp(Math.max(...numbers)) }
+    ];
+  }
+
   /** Diagnostic test results — recorded on the Vitals encounter, configured via Admin > Diagnostics. */
   private buildDiagnostics(encounters: EncounterModel[]): VitalCell[] {
     if (!this.appConfigService.patient_diagnostics_section) { return []; }
     const vitalObs = this.getVitalObs(encounters);
     const config: VitalModel[] = [...(this.appConfigService.patient_diagnostics || [])];
+    // HbA1c and RBS drive the NCD flow, so they stand out.
+    const isNcdTest = (d: VitalModel) => d.name === 'HbA1c' || d.key === 'random_blood_sugar';
     return config.map(d => ({
       label: d.name,
       value: this.getObsValue(d.uuid, d.key, vitalObs, config) || 'No information',
-      bold: d.name === 'HbA1c'
+      bold: d.name === 'HbA1c',
+      highlight: !!this.appConfigService.ncd_section && isNcdTest(d)
     }));
   }
 
@@ -1492,6 +1645,13 @@ export class VisitSummaryV2Service {
     return value;
   }
 
+ 
+  private getObsText(obs: ObsModel): string {
+    const value = this.visitService.getData(obs)?.value;
+    if (typeof value !== 'string') { return value; }
+    return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+
   private parseCheckUpReason(encounters: EncounterModel[]): {
     chiefComplaints: string[]; complaintDetails: ComplaintDetail[]; associatedSymptoms: SymptomGroup[];
   } {
@@ -1503,7 +1663,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display !== visitTypes.CURRENT_COMPLAINT) { return; }
-        const parsed = this.visitService.getData(obs)?.value;
+        const parsed = this.getObsText(obs);
         if (!parsed) { return; }
         const currentComplaint = parsed.split('<b>');
         for (let i = 0; i < currentComplaint.length; i++) {
@@ -1553,7 +1713,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display !== 'PHYSICAL EXAMINATION') { return; }
-        const parsed = this.visitService.getData(obs)?.value?.replace(new RegExp('<br/>►', 'g'), '');
+        const parsed = this.getObsText(obs)?.replace(new RegExp('<br/>►', 'g'), '');
         if (!parsed) { return; }
         const physicalExam = parsed.split('<b>');
         for (let i = 0; i < physicalExam.length; i++) {
@@ -1589,7 +1749,7 @@ export class VisitSummaryV2Service {
       if (enc.encounterType?.display !== visitTypes.ADULTINITIAL) { return; }
       enc.obs.forEach((obs: ObsModel) => {
         if (obs.concept?.display === visitTypes.MEDICAL_HISTORY) {
-          const parsed = this.visitService.getData(obs)?.value?.split('<br/>') || [];
+          const parsed = this.getObsText(obs)?.split('<br/>') || [];
           parsed.forEach((line: string) => {
             if (!line) { return; }
             const splitByDash = line.split('-');
@@ -1600,7 +1760,7 @@ export class VisitSummaryV2Service {
           });
         }
         if (obs.concept?.display === visitTypes.FAMILY_HISTORY) {
-          const parsed = this.visitService.getData(obs)?.value?.split('<br/>') || [];
+          const parsed = this.getObsText(obs)?.split('<br/>') || [];
           parsed.forEach((line: string) => {
             if (!line) { return; }
             if (line.includes(':')) {
@@ -1626,16 +1786,16 @@ export class VisitSummaryV2Service {
     return { patientHistory, familyHistory };
   }
 
-  private buildImageSources(res: ObsApiResponseModel, visitUuid: string): string[] {
+  private buildImageSources(res: ObsApiResponseModel, visitUuid: string, exclude: Set<string> = new Set()): ImageItem[] {
     return (res.results || [])
-      .filter(obs => obs.encounter?.visit?.uuid === visitUuid)
-      .map(obs => `${this.baseURL}/obs/${obs.uuid}/value`);
+      .filter(obs => obs.encounter?.visit?.uuid === visitUuid && !exclude.has(obs.uuid))
+      .map(obs => ({ src: `${this.baseURL}/obs/${obs.uuid}/value`, comment: obs.comment || '' }));
   }
 
   private buildDocuments(res: ObsApiResponseModel, visitUuid: string): DocItem[] {
     return (res.results || [])
       .filter(obs => obs.encounter?.visit?.uuid === visitUuid)
-      .map(obs => ({ type: 'image' as const, src: `${this.baseURL}/obs/${obs.uuid}/value` }));
+      .map(obs => ({ type: 'image' as const, src: `${this.baseURL}/obs/${obs.uuid}/value`, comment: obs.comment || '' }));
   }
 
   private personAttr(patient: PatientModel, attrType: string): string {

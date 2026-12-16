@@ -1,0 +1,31 @@
+.ai-note-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 8px;
+}
+.ai-note-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: #fff4e5;
+  color: #8a5300;
+  font-size: 12px;
+  font-weight: 600;
+  mat-icon { font-size: 14px; width: 14px; height: 14px; }
+}
+.ai-note-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: #2e1e91;
+  font-size: 12px;
+  cursor: pointer;
+  mat-icon { font-size: 14px; width: 14px; height: 14px; }
+  &:disabled { opacity: 0.5; cursor: default; }
+}

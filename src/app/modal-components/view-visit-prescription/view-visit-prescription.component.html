@@ -23,7 +23,8 @@
     <div class="container-fluid">
       <div class="row">
         <ng-container *ngFor="let pvsConfig of pvsConfigs; let pvsI = index;">
-          <ng-container *ngIf="pvsConfig.key === pvsConstant['consultation_details'].key && checkIsVisibleSection(pvsConfig) as checkVisibleSectionConfig">
+          <!-- Other servers: Consultation details above the patient header. Turn: shown in section order below. -->
+          <ng-container *ngIf="!isTurnServer && pvsConfig.key === pvsConstant['consultation_details'].key && checkIsVisibleSection(pvsConfig) as checkVisibleSectionConfig">
             <div class="col-md-12 px-3 mb-3" *ngIf="checkVisibleSectionConfig.is_enabled">
               <div class="data-section">
                 <div class="data-section-title">
@@ -35,98 +36,7 @@
                   <h6>{{ getLanguageValue(pvsConfig) | translate}}</h6>
                 </div>
 
-                <div class="data-section-content consultation-details">
-                  <ul *ngIf="isDownloadPrescription" class="items-list">
-                    <li>
-                      <div class="list-item">
-                        <label>{{'Patient Id'|translate}}</label>
-                        <div class="list-item-content">
-                          {{patient?.identifiers?.[0]?.identifier}}
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <div class="list-item">
-                        <label>{{'Date of Consultation'|translate}}</label>
-                        <div class="list-item-content">
-                          {{
-                          completedEncounter?.encounterDatetime
-                          | date : "dd MMM, yyyy"
-                          }}
-                        </div>
-                      </div>
-                    </li>
-                  </ul>
-
-                  <ul *ngIf="!isDownloadPrescription" class="items-list">
-                    <li>
-                      <div class="list-item">
-                        <label class="border-0">{{'Visit ID'|translate}}</label>
-                        <div class="list-item-content">
-                          {{
-                            visit?.uuid
-                              ? (replaceWithStar(visit?.uuid) | uppercase)
-                              : ""
-                          }}
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <div class="list-item">
-                        <label>{{'Visit Created'|translate}}</label>
-                        <div class="list-item-content">
-                          {{ visit?.startDatetime | date : "dd MMM, yyyy" }}
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <div class="list-item">
-                        <label>{{'Appointment on'|translate}}</label>
-                        <div class="list-item-content">
-                          <span class="text-muted">{{'No appointment'|translate}}</span>
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <div class="list-item">
-                        <label>{{'Status'|translate}}</label>
-                        <div class="list-item-content">
-                          <span
-                            [ngClass]="{
-                              'text-important-red': visitStatus == 'Priority Visit',
-                              'text-important-green':
-                                [
-                                  'Awaiting Visit',
-                                  'In-progress Visit',
-                                  'Completed Visit',
-                                  'Ended Visit'
-                                ].indexOf(visitStatus) != -1
-                            }"
-                            >{{ (visitStatus)|translate }}</span
-                          >
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <div class="list-item">
-                        <label>{{'Location'|translate}}</label>
-                        <div class="list-item-content">
-                          {{ clinicName | titlecase }}
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <div class="list-item">
-                        <label>{{'Provided by'|translate}}</label>
-                        <div class="list-item-content">
-                          <div class="visit-provider-con">
-                            <span>{{ providerName }}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </li>
-                  </ul>
-                </div>
+                <ng-container *ngTemplateOutlet="consultationDetailsContent"></ng-container>
               </div>
             </div>
           </ng-container>
@@ -151,7 +61,10 @@
                 <span>{{ ' ' + patient?.person?.preferredName?.familyName }}</span>
                 <!-- <span *ngIf="checkPatientRegField('Gender')">{{ " (" + (patient?.person.gender | translate) + ") "}}</span> -->
               </h6>
-              <p data-test-id="etPatienOpenMRSId" *ngIf="isFeatureAvailable('tnmStaging')"><span data-test-id="etPatientIdLabel" *ngIf="(patientDisplayId?.label === 'OpenMRS ID' && showOpenMrsIdLabel) || (patientDisplayId?.label === 'TMH Case Number' && showTmhCaseNumberLabel)">{{ patientDisplayId?.label | translate }}: </span>{{ patientDisplayId?.id || ('NA' | translate) }}</p>
+              <!-- Turn servers always show the OpenMRS ID (same as the Visit Summary header).
+                   Other servers keep the tnmStaging/TMH behavior: TMH Case Number, else the OpenMRS ID. -->
+              <p data-test-id="etPatienOpenMRSId" *ngIf="isTurnServer">{{ getPatientIdentifier('OpenMRS ID') || ('NA' | translate) }}</p>
+              <p data-test-id="etPatienOpenMRSId" *ngIf="!isTurnServer && isFeatureAvailable('tnmStaging')"><span data-test-id="etPatientIdLabel" *ngIf="(patientDisplayId?.label === 'OpenMRS ID' && showOpenMrsIdLabel) || (patientDisplayId?.label === 'TMH Case Number' && showTmhCaseNumberLabel)">{{ patientDisplayId?.label | translate }}: </span>{{ patientDisplayId?.id || ('NA' | translate) }}</p>
               <p data-test-id="etPatienOpenMRSId" *ngIf="!isFeatureAvailable('tnmStaging')">{{ getPatientIdentifier('OpenMRS ID') }}</p>
             </div>
           </div>
@@ -388,7 +301,8 @@
     <div class="container-fluid">
       <div class="row">
         <ng-container *ngFor="let pvsConfig of pvsConfigs; let pvsI = index;">
-          <ng-container *ngIf="pvsConfig.key !== pvsConstant['consultation_details'].key && checkIsVisibleSection(pvsConfig) as checkVisibleSectionConfig">
+          <!-- Turn: patient header first, then Consultation details in its normal section order (as in lib-presciption). -->
+          <ng-container *ngIf="(isTurnServer || pvsConfig.key !== pvsConstant['consultation_details'].key) && checkIsVisibleSection(pvsConfig) as checkVisibleSectionConfig">
             <div class="col-md-12 px-3 mb-3" *ngIf="checkVisibleSectionConfig.is_enabled">
               <div class="data-section">
                 <div class="data-section-title">
@@ -402,10 +316,15 @@
 
                 <ng-container [ngSwitch]="pvsConfig.key">
 
+                  <!-- Consultation details (Turn only reaches here) -->
+                  <ng-container *ngSwitchCase="pvsConstant['consultation_details'].key">
+                    <ng-container *ngTemplateOutlet="consultationDetailsContent"></ng-container>
+                  </ng-container>
+
                   <!-- Vitals -->
                     <div class="data-section-content" *ngSwitchCase="pvsConstant['vitals'].key">
                       <ul class="items-list">
-                        <li *ngFor="let v of vitals;">
+                        <li *ngFor="let v of shownVitals;">
                           <div class="list-item">
                             <label>{{getLanguageValue(v) | translate}}</label>
                             <div class="list-item-content" [class.text-muted]="!getObsValue(v.uuid, v.key)">
@@ -414,8 +333,35 @@
                           </div>
                         </li>
                       </ul>
+                      <!-- NCD: BP Reading 1..3 + Final Reading -->
+                      <ng-container *ngIf="bpReadings.length">
+                        <h6 class="bp-readings-title">{{'Blood Pressure' | translate}}</h6>
+                        <ul class="items-list bp-readings-list">
+                          <li *ngFor="let r of bpReadings;" class="ncd-highlight">
+                            <div class="list-item">
+                              <label>{{r.label | translate}}</label>
+                              <div class="list-item-content bp-reading-value">{{r.value}}</div>
+                            </div>
+                          </li>
+                        </ul>
+                      </ng-container>
                     </div>
                   <!-- END Vitals -->
+
+                  <!-- Diagnostics (results saved on the Vitals encounter) -->
+                    <div class="data-section-content" *ngSwitchCase="pvsConstant['diagnostics'].key">
+                      <ul class="items-list">
+                        <li *ngFor="let d of diagnosticTests;" [class.ncd-highlight]="isNcdHighlight(d)">
+                          <div class="list-item">
+                            <label [style.font-weight]="isNcdBold(d) ? 'bold' : null">{{getLanguageValue(d) | translate}}</label>
+                            <div class="list-item-content" [class.text-muted]="!getObsValue(d.uuid, d.key, diagnosticTests)" [style.font-weight]="isNcdBold(d) ? 'bold' : null">
+                              {{(getObsValue(d.uuid, d.key, diagnosticTests))?getObsValue(d.uuid, d.key, diagnosticTests):'No information' | translate}}
+                            </div>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  <!-- END Diagnostics -->
                       
                   <!-- Checkup Reasons -->
                   <ng-container *ngSwitchCase="pvsConstant['check_up_reason'].key">
@@ -770,9 +716,31 @@
             <div class="data-section">
               <div class="data-section-title">
                 <img src="assets/svgs/test.svg" alt="" />
-                <h6>{{'Investigations'|translate}}</h6>
+                <h6>{{ (mobilabTestEnabled ? 'Test' : 'Investigations') | translate }}</h6>
               </div>
-              <div class="data-section-content">
+              <!-- Mobilab on + NCD eligible: tests grouped by testing facility, as in the visit summary -->
+              <div class="data-section-content" *ngIf="mobilabTestEnabled">
+                <div class="table-responsive">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{{'Testing Facility'|translate}}</th>
+                        <th scope="col">{{'Test'|translate}}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let r of testRows">
+                        <td>{{ r.facility }}</td>
+                        <td>{{ r.tests.join(', ') }}</td>
+                      </tr>
+                      <tr *ngIf="!testRows.length">
+                        <td colspan="2" class="text-center">{{'No tests added!' | translate}}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="data-section-content" *ngIf="!mobilabTestEnabled">
                 <ul *ngIf="tests?.length; else noTests" class="items-list">
                   <li *ngFor="let t of tests">
                     <div
@@ -928,3 +896,99 @@
   </div>
 </mat-dialog-content>
 
+<!-- Consultation details content: shared by the top block (other servers) and the
+     in-order section list (Turn), so both render the same markup. -->
+<ng-template #consultationDetailsContent>
+  <div class="data-section-content consultation-details">
+    <ul *ngIf="isDownloadPrescription" class="items-list">
+      <li>
+        <div class="list-item">
+          <label>{{'Patient Id'|translate}}</label>
+          <div class="list-item-content">
+            {{patient?.identifiers?.[0]?.identifier}}
+          </div>
+        </div>
+      </li>
+      <li>
+        <div class="list-item">
+          <label>{{'Date of Consultation'|translate}}</label>
+          <div class="list-item-content">
+            {{
+            completedEncounter?.encounterDatetime
+            | date : "dd MMM, yyyy"
+            }}
+          </div>
+        </div>
+      </li>
+    </ul>
+
+    <ul *ngIf="!isDownloadPrescription" class="items-list">
+      <li>
+        <div class="list-item">
+          <label class="border-0">{{'Visit ID'|translate}}</label>
+          <div class="list-item-content">
+            {{
+              visit?.uuid
+                ? (replaceWithStar(visit?.uuid) | uppercase)
+                : ""
+            }}
+          </div>
+        </div>
+      </li>
+      <li>
+        <div class="list-item">
+          <label>{{'Visit Created'|translate}}</label>
+          <div class="list-item-content">
+            {{ visit?.startDatetime | date : "dd MMM, yyyy" }}
+          </div>
+        </div>
+      </li>
+      <li>
+        <div class="list-item">
+          <label>{{'Appointment on'|translate}}</label>
+          <div class="list-item-content">
+            <span class="text-muted">{{'No appointment'|translate}}</span>
+          </div>
+        </div>
+      </li>
+      <li>
+        <div class="list-item">
+          <label>{{'Status'|translate}}</label>
+          <div class="list-item-content">
+            <span
+              [ngClass]="{
+                'text-important-red': visitStatus == 'Priority Visit',
+                'text-important-green':
+                  [
+                    'Awaiting Visit',
+                    'In-progress Visit',
+                    'Completed Visit',
+                    'Ended Visit'
+                  ].indexOf(visitStatus) != -1
+              }"
+              >{{ (visitStatus)|translate }}</span
+            >
+          </div>
+        </div>
+      </li>
+      <li>
+        <div class="list-item">
+          <label>{{'Location'|translate}}</label>
+          <div class="list-item-content">
+            {{ clinicName | titlecase }}
+          </div>
+        </div>
+      </li>
+      <li>
+        <div class="list-item">
+          <label>{{'Provided by'|translate}}</label>
+          <div class="list-item-content">
+            <div class="visit-provider-con">
+              <span>{{ providerName }}</span>
+            </div>
+          </div>
+        </div>
+      </li>
+    </ul>
+  </div>
+</ng-template>

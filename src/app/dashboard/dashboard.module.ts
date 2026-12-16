@@ -45,6 +45,7 @@ import { KaleyraCallRecorderComponent } from './visit-summary-v2/kaleyra-call-re
 import { PatientHeaderCardComponent } from './visit-summary-v2/patient-header-card/patient-header-card.component';
 import { VisitSidebarComponent } from './visit-summary-v2/visit-sidebar/visit-sidebar.component';
 import { CurrentVisitDetailsComponent } from './visit-summary-v2/current-visit-details/current-visit-details.component';
+import { AiNoteLabelComponent } from './ai-note-label/ai-note-label.component';
 import { DoctorNoteComponent } from './visit-summary-v2/doctor-note/doctor-note.component';
 import { FollowUpDatePickerComponent } from './visit-summary-v2/follow-up-date-picker/follow-up-date-picker.component';
 import { OverlayModule } from '@angular/cdk/overlay';
@@ -53,6 +54,9 @@ import { NamcoReferralOutComponent } from './visit-summary-v2/namco-referral-out
 import { SpecialistDoctorNoteComponent } from './visit-summary-v2/specialist-doctor-note/specialist-doctor-note.component';
 import { PrimaryNoteViewComponent } from './visit-summary-v2/primary-note-view/primary-note-view.component';
 import { PrimaryDoctorNoteComponent } from './visit-summary/primary-doctor-note/primary-doctor-note.component';
+import { AbdmModule } from '../abdm/abdm.module';
+import { NcdScreeningComponent } from './ncd-screening/ncd-screening.component';
+import { MobilabTestComponent } from './mobilab-test/mobilab-test.component';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(httpClient: HttpClient) {
@@ -85,6 +89,8 @@ export function HttpLoaderFactory(httpClient: HttpClient) {
     SpecialistDoctorNoteComponent,
     PrimaryNoteViewComponent,
     PrimaryDoctorNoteComponent,
+    NcdScreeningComponent,
+    MobilabTestComponent,
   ],
   imports: [
     IhLibraryModule,
@@ -122,7 +128,9 @@ export function HttpLoaderFactory(httpClient: HttpClient) {
     }),
     MatProgressSpinnerModule,
     SharedModule,
-    ReferralConsentComponent
+    ReferralConsentComponent,
+    AiNoteLabelComponent,
+    AbdmModule
   ],
   providers: [
     { provide: MatPaginatorIntl, useClass: MatPaginationIntlService },

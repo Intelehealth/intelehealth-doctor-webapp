@@ -120,6 +120,8 @@ const environmentFileContent = `
     recordsPerPage: 1000,
     abhaEnabled: ${process.env.ABHA_ENABLED},
     configPublicURL: '${process.env.CONFIG_PUBLIC_URL}',
+    mobilabURL: '${process.env.MOBILAB_URL || ''}',
+    mobilabVisitIdKey: '${process.env.MOBILAB_VISIT_ID_KEY || ''}',
     brandName: '${process.env.BRAND_NAME}',
     featureList: ${process.env.FEATURES_LIST},
     gaMeasurementId: '${process.env.GAMEASUREMENTID}',

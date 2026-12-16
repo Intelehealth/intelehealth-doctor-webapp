@@ -2,6 +2,11 @@ import { NoopScrollStrategy } from '@angular/cdk/overlay';
 import { Injectable } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs/internal/Observable';
+import { of, ReplaySubject } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+import { keepOnLogoutDialogId } from 'src/app/core/dialogs/logout-dialogs';
+import { environment } from 'src/environments/environment';
+import { DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData } from 'src/app/modal-components/doctor-intake-feedback/doctor-intake-feedback.component';
 import { AddLicenseKeyComponent } from 'src/app/modal-components/add-license-key/add-license-key.component';
 import { AddTicketComponent } from 'src/app/modal-components/add-ticket/add-ticket.component';
 import { AppointmentDetailMonthComponent } from 'src/app/modal-components/appointment-detail-month/appointment-detail-month.component';
@@ -45,6 +50,9 @@ import { ViewVisitPrescriptionComponent } from 'src/app/modal-components/view-vi
 import { LibPresciptionComponent } from 'lib-presciption';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService } from '@ngx-translate/core';   
+import { VisitService } from 'src/app/services/visit.service';
+import { AppConfigService } from 'src/app/services/app-config.service';
+import { isNcdEligible } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
 @Injectable({
   providedIn: "root",
 })
@@ -52,7 +60,9 @@ export class CoreService {
   constructor(
     private dialog: MatDialog,
     private toastr: ToastrService,
-    private translateService: TranslateService
+    private translateService: TranslateService,
+    private visitService: VisitService,
+    private appConfigService: AppConfigService
   ) {}
 
   /**
@@ -196,6 +206,30 @@ export class CoreService {
   }
 
   /**
+   * Turn (IS_TURN_SERVER) only: optional doctor intake-satisfaction feedback, shown after a
+   * prescription is first shared and before the success modal. Emits when the doctor submits or
+   * cancels (true = saved, false = skipped). On other servers it emits straight away without opening.
+   * @param {DoctorIntakeFeedbackDialogData} data - Visit, patient and doctor uuids
+   * @return {Observable<boolean>} - Emits when the doctor may continue
+   */
+  openDoctorIntakeFeedbackModal(data: DoctorIntakeFeedbackDialogData): Observable<boolean | undefined> {
+    if (!environment.isTurnServer) {
+      return of(true);
+    }
+    const dialogRef = this.dialog.open<DoctorIntakeFeedbackComponent, DoctorIntakeFeedbackDialogData, boolean>(DoctorIntakeFeedbackComponent, {
+      id: keepOnLogoutDialogId('doctor-intake-feedback'),
+      panelClass: "modal-md",
+      width: "720px",
+      maxWidth: "92vw",
+      maxHeight: "92vh",
+      data,
+      hasBackdrop: true,
+      disableClose: true,
+    });
+    return dialogRef.afterClosed();
+  }
+
+  /**
    * Open prescription share success modal
    * @param {any} data - Optional dialog data (e.g., { isReferral: boolean })
    * @return {Observable<any>} - Dialog result
@@ -249,13 +283,34 @@ export class CoreService {
    * @return {Observable<any>} - Dialog result
    */
   openVisitPrescriptionModal(data: { uuid: string }): Observable<any> {
-    const dialogRef = this.dialog.open(LibPresciptionComponent, {
-      panelClass: "modal-lg",
-      data,
-      hasBackdrop: true,
-      disableClose: true,
+    // Turn (IS_TURN_SERVER): use the webapp's own prescription view (shows the OpenMRS ID, Turn
+    // header rules). Other servers keep the lib-presciption component.
+    const component: any = environment.isTurnServer ? ViewVisitPrescriptionComponent : LibPresciptionComponent;
+    const closed$ = new ReplaySubject<any>(1);
+    // lib-presciption doesn't check NCD eligibility itself: it is told whether to show the "Test" section
+    const mobilabTestEnabled$ = environment.isTurnServer ? of(false) : this.isMobilabTestEnabled(data.uuid);
+    mobilabTestEnabled$.subscribe(mobilabTestEnabled => {
+      this.dialog.open(component, {
+        panelClass: "modal-lg",
+        data: { ...data, mobilabTestEnabled },
+        hasBackdrop: true,
+        disableClose: true,
+      }).afterClosed().subscribe(closed$);
     });
-    return dialogRef.afterClosed();
+    return closed$;
+  }
+
+  /**
+   * The visit gets the Mobilab "Test" section instead of Investigations: Mobilab is on and the
+   * visit's NCD screening found the patient eligible (Diabetes / Hypertension).
+   * @param {string} visitUuid - Visit uuid
+   * @return {Observable<boolean>} - false when Mobilab is off or the visit can't be loaded
+   */
+  private isMobilabTestEnabled(visitUuid: string): Observable<boolean> {
+    if (!this.appConfigService?.mobilab_section) { return of(false); }
+    return this.visitService
+      .fetchVisitDetails(visitUuid, 'custom:(encounters:(encounterDatetime,encounterType:(display),obs:(value,concept:(uuid,display))))')
+      .pipe(map((visit: any) => isNcdEligible(visit?.encounters || [])), catchError(() => of(false)));
   }
 
   /**
@@ -265,6 +320,7 @@ export class CoreService {
    */
   openChatBoxModal(data: any): MatDialogRef<ChatBoxComponent> {
     const dialogRef = this.dialog.open(ChatBoxComponent, {
+      id: keepOnLogoutDialogId('chat'),
       data,
       panelClass: ["chatbot-container", "chatbot-container-mobile"],
       backdropClass: "chatbot-backdrop",
@@ -283,6 +339,7 @@ export class CoreService {
    */
   openVideoCallModal(data: any): MatDialogRef<VideoCallComponent> {
     const dialogRef = this.dialog.open(VideoCallComponent, {
+      id: keepOnLogoutDialogId('video-call'),
       panelClass: "vc-modal-lg",
       data,
       hasBackdrop: true,
@@ -512,6 +569,7 @@ export class CoreService {
    */
   openFileDownloadDialog(data): Observable<any> {
     const dialogRef = this.dialog.open(FileDownloadComponent, {
+      id: keepOnLogoutDialogId('file-download'),
       panelClass: "modal-md",
       data,
     });

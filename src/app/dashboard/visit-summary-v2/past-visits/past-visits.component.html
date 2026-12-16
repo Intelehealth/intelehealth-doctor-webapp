@@ -51,6 +51,7 @@
       </div>
     </div>
     <h4 class="vs2-subhead vs2-subhead-strong">Associated symptoms</h4>
+    <div class="vs2-symptom-label" *ngIf="!visit.associatedSymptoms?.length">Not informed</div>
     <div class="vs2-symptom-group" *ngFor="let grp of visit.associatedSymptoms">
       <div class="vs2-symptom-label">{{ grp.label }}:</div>
       <p class="vs2-symptom-text">{{ grp.text }}</p>
@@ -93,6 +94,16 @@
         <span class="vs2-vital-value">{{ v.value || 'No information' }}</span>
       </div>
     </div>
+    <!-- NCD: BP Reading 1..3 + Final Reading, as on the current visit -->
+    <ng-container *ngIf="visit.bpReadings?.length">
+      <h4 class="vs2-subhead vs2-bp-title">Blood Pressure</h4>
+      <div class="vs2-bp-grid">
+        <div class="vs2-bp-cell" *ngFor="let r of visit.bpReadings">
+          <span class="vs2-bp-label">{{ r.label }}</span>
+          <span class="vs2-bp-value">{{ r.value }}</span>
+        </div>
+      </div>
+    </ng-container>
   </section>
 
   <section class="vs2-section-card">
@@ -103,7 +114,7 @@
     </div>
     <div class="vs2-divider"></div>
     <div class="vs2-vitals-grid">
-      <div class="vs2-vital-cell" *ngFor="let d of visit.diagnostics">
+      <div class="vs2-vital-cell" [class.vs2-ncd-highlight]="d.highlight" *ngFor="let d of visit.diagnostics">
         <span class="vs2-vital-label" [style.font-weight]="d.bold ? 'bold' : null">{{ d.label }}</span>
         <span class="vs2-vital-value" [style.font-weight]="d.bold ? 'bold' : null">{{ d.value }}</span>
       </div>
@@ -128,7 +139,7 @@
           <span class="vs2-detail-label">Eye images</span>
           <div class="vs2-thumb-row">
             <div class="vs2-thumb" *ngFor="let img of visit.eyeImages; let i = index" (click)="previewEyeImages(i)">
-              <img [src]="img" alt="" onerror="this.style.display='none'" />
+              <img [src]="img.src" alt="" onerror="this.style.display='none'" />
             </div>
           </div>
         </div>

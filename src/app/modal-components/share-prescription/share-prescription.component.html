@@ -48,6 +48,23 @@
         </div>
       </div>
     </div>
+
+    <!-- Mobilab: Confirm also books these tests for the mobilab camp -->
+    <div class="referral-sent-box" *ngIf="mobilabBooking" data-test-id="mobilabBookingBox">
+      <div class="referral-sent-title">{{ 'Lab Test Booking' | translate }}</div>
+      <div class="referral-sent-fields lab-booking-fields">
+        <div class="referral-sent-field" data-test-id="mobilabBookingFacility">
+          <span class="referral-sent-label">{{ 'Testing Facility' | translate }}</span>
+          <span class="referral-sent-value">{{ mobilabBooking.facility | translate }}</span>
+        </div>
+        <div class="referral-sent-field" data-test-id="mobilabBookingTests">
+          <span class="referral-sent-label">{{ 'Tests' | translate }}</span>
+          <div class="lab-booking-tests">
+            <span class="purple-pill" *ngFor="let t of mobilabBooking.tests">{{ t }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
   <div class="modal-action-btn-con">
     <button class="modal-btn white-btn mr-3" type="button" (click)="close(false)" data-test-id="btnCancel">{{'Go back'|translate}}</button>

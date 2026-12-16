@@ -2,7 +2,7 @@ import { Component, Inject, OnDestroy, OnInit } from "@angular/core";
 import { MatDialogRef, MAT_DIALOG_DATA } from "@angular/material/dialog";
 import { interval, Subscription } from "rxjs";
 import { filter } from "rxjs/operators";
-import { VoicedocNoteStatus, VoicedocService, VoicedocTranscriptChunk, VoicedocTranscriptDetail, VoicedocTranscriptItem } from "src/app/services/voicedoc.service";
+import { VoicedocFeedbackRow, VoicedocNoteStatus, VoicedocService, VoicedocTranscriptChunk, VoicedocTranscriptDetail, VoicedocTranscriptItem } from "src/app/services/voicedoc.service";
 import { isDebugEnabled } from "src/app/utils/utility-functions";
 import {
   buildSummarySections,
@@ -15,6 +15,7 @@ import {
   stringifyJson,
   summarizeChunkLevels,
   SummarySection,
+  VOICE_FEEDBACK_REASONS,
   VOICE_TRANSCRIPT_SOURCE_LABELS
 } from "src/app/utils/voice-transcript";
 
@@ -26,7 +27,9 @@ export const NOTE_STATUS_LABELS: Record<VoicedocNoteStatus, string> = {
   updated: "Updated in doctor's notes",
   disabled: "Not saved to doctor's notes (Autofill doctor notes is off)",
   no_encounter: "Not saved: the visit has no doctor's note encounter yet",
-  error: "Could not save to doctor's notes"
+  error: "Could not save to doctor's notes",
+  shadow: 'Shadow mode (not written)',
+  empty: 'Empty summary'
 };
 
 export interface VoiceTranscriptChunkRow {
@@ -106,6 +109,30 @@ export class VoiceTranscriptDetailComponent implements OnInit, OnDestroy {
     if (detail?.status !== "done" || detail.visitSummaryAt || !("visitSummary" in detail)) return false;
     const ended = new Date(detail.endedAt || 0).getTime();
     return Date.now() - ended < VISIT_SUMMARY_WAIT_MS;
+  }
+
+  get feedbackRows(): VoicedocFeedbackRow[] {
+    const rows = this.full?.feedback;
+    return Array.isArray(rows) ? rows.filter(r => !!r && typeof r === "object") : [];
+  }
+
+  ratingKey(rating: unknown): string {
+    return rating === "flag" || rating === "helpful" ? rating : "other";
+  }
+
+  ratingLabel(rating: unknown): string {
+    if (rating === "flag") return "Flagged";
+    if (rating === "helpful") return "Helpful";
+    return typeof rating === "string" && rating.trim() ? rating : "-";
+  }
+
+  reasonLabel(reason: unknown): string {
+    if (typeof reason !== "string" || !reason.trim()) return "";
+    return VOICE_FEEDBACK_REASONS.find(r => r.value === reason)?.label ?? reason;
+  }
+
+  validDate(value: unknown): boolean {
+    return (typeof value === "string" || typeof value === "number") && !isNaN(new Date(value).getTime());
   }
 
   get visitSummaryRecordings(): string[] {

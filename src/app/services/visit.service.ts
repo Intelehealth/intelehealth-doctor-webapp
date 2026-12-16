@@ -11,7 +11,6 @@ export class VisitService {
 
   private baseURL = environment.baseURL;
   private baseURLMindmap = environment.mindmapURL;
-  private baseURLAbha = environment.abhaURL;
   public isVisitSummaryShow: boolean = false;
   public isHelpButtonShow: boolean = false;
   public triggerAction: Subject<any> = new Subject();
@@ -69,7 +68,7 @@ export class VisitService {
   */
   fetchVisitDetails(
     uuid,
-    v = "custom:(location:(display),uuid,display,startDatetime,dateCreated,stopDatetime,encounters:(display,uuid,encounterDatetime,encounterType:(display),obs:(display,uuid,value,concept:(uuid,display)),encounterProviders:(display,provider:(uuid,attributes,person:(uuid,display,gender,age)))),patient:(uuid,identifiers:(identifier,identifierType:(name,uuid,display)),attributes,person:(display,gender,age)),attributes)"
+    v = "custom:(location:(display),uuid,display,startDatetime,dateCreated,stopDatetime,encounters:(display,uuid,encounterDatetime,encounterType:(display),obs:(display,uuid,value,comment,concept:(uuid,display)),encounterProviders:(display,provider:(uuid,attributes,person:(uuid,display,gender,age)))),patient:(uuid,identifiers:(identifier,identifierType:(name,uuid,display)),attributes,person:(display,gender,age)),attributes)"
   ): Observable<any> {
     // tslint:disable-next-line:max-line-length
     const url = `${this.baseURL}/visit/${uuid}?v=${v}`;
@@ -84,7 +83,7 @@ export class VisitService {
   */
   fetchVisitDetails2(
     uuid: string,
-    v: string = "custom:(location:(display),uuid,display,startDatetime,dateCreated,stopDatetime,encounters:(display,uuid,encounterDatetime,encounterType:(display),obs:(display,uuid,value,concept:(uuid,display)),encounterProviders:(display,provider:(uuid,attributes,person:(uuid,display,gender,age)))),patient:(uuid,identifiers:(identifier,identifierType:(name,uuid,display)),attributes,person:(display,gender,age)),attributes)"
+    v: string = "custom:(location:(display),uuid,display,startDatetime,dateCreated,stopDatetime,encounters:(display,uuid,encounterDatetime,encounterType:(display),obs:(display,uuid,value,comment,concept:(uuid,display)),encounterProviders:(display,provider:(uuid,attributes,person:(uuid,display,gender,age)))),patient:(uuid,identifiers:(identifier,identifierType:(name,uuid,display)),attributes,person:(display,gender,age)),attributes)"
   ): Observable<any> {
     // tslint:disable-next-line:max-line-length
     let headers: HttpHeaders = new HttpHeaders();
@@ -228,7 +227,32 @@ export class VisitService {
       let value = JSON.parse(data.value.toString());
       data.value = value["en"];
     }
+    // Some obs arrive HTML-escaped ("&lt;b&gt;", "&lt;br/&gt;"), but the
+    // visit-summary parsers split on the real tags, so decode the entities first.
+    if (typeof data?.value === 'string' && /&(lt|gt|amp|quot|#39);/.test(data.value)) {
+      data.value = data.value
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&');
+    }
     return data;
+  }
+
+  /**
+  * Some clients save obs text HTML-escaped (&lt;b&gt;, &lt;br/&gt;), which breaks the
+  * '<b>' / '<br/>' based parsing. Restore only these structural tags; every other entity
+  * stays escaped because some callers render the result with bypassSecurityTrustHtml.
+  */
+  private restoreEscapedTags(value: any): any {
+    if (typeof value !== 'string' || !value.includes('&lt;')) {
+      return value;
+    }
+    return value
+      .replace(/&lt;b&gt;/gi, '<b>')
+      .replace(/&lt;\/b&gt;/gi, '</b>')
+      .replace(/&lt;br\s*\/?&gt;/gi, '<br/>');
   }
 
   /**
@@ -240,6 +264,9 @@ export class VisitService {
     if (data?.value_text.toString().startsWith("{")) {
       let value = JSON.parse(data.value_text.toString());
       data.value_text = value["en"];
+    }
+    if (data) {
+      data.value_text = this.restoreEscapedTags(data.value_text);
     }
     return data;
   }
@@ -347,16 +374,6 @@ export class VisitService {
    addInstructionRemarks(json: Object) : Observable<any>{
     return this.http.post(`${this.baseURLMindmap}/instructionRemarks`, json);
    }
-
-  /**
-   * Post visit data to abdm
-   * @param {any} json - Attribute payload
-   * @return {Observable<any>}
-   */
-  postVisitToABDM(json: any): Observable<any> {
-    const url = `${this.baseURLAbha}/abha/post-care-context`
-    return this.http.post(url, json);
-  }
 
   formatMedicineDisplay(medicine: string, uuid?: string): object {
     const splitMed = medicine?.split?.(':');

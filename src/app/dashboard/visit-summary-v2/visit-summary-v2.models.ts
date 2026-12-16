@@ -30,12 +30,21 @@ export interface VitalCell {
   label: string;
   value: string;
   bold?: boolean;
+  highlight?: boolean;
 }
 
 export interface DocItem {
   type: 'image' | 'pdf';
   name?: string;
   src?: string;
+  /** Image obs comment, shown in the image preview. */
+  comment?: string;
+}
+
+/** An image obs: its link and comment (shown in the image preview). */
+export interface ImageItem {
+  src: string;
+  comment?: string;
 }
 
 export interface PrescriptionData {
@@ -66,10 +75,12 @@ export interface PastVisit {
   patientHistory: DetailRow[];
   familyHistory: DetailRow[];
   vitals: VitalCell[];
+  /** NCD: BP Reading 1..3 + Final Reading (empty when NCD is off). */
+  bpReadings: VitalCell[];
   diagnostics: VitalCell[];
   generalExams: DetailRow[];
   abdomenFindings: string[];
-  eyeImages: string[];
+  eyeImages: ImageItem[];
   documents: DocItem[];
 }
 
@@ -189,9 +200,31 @@ export interface AdviceBundle {
   items: string[];
 }
 
+export interface AiDiagnosisToSeparate {
+  ask: string;
+  favours: string;
+  rate: string;
+}
+
+export interface AiDiagnosisGroupMember {
+  suggestion: AiDiagnosisSuggestion;
+  inFamilyPercent: number | null;
+  whyAboveNext: string;
+}
+
+export interface AiDiagnosisGroup {
+  family: string;
+  familyPercent: number;
+  lessLikely: boolean;
+  whyFamily: string[];
+  toSeparate: AiDiagnosisToSeparate[];
+  members: AiDiagnosisGroupMember[];
+}
+
 export interface AiDiagnosisResult {
   summary: string;
   suggestions: AiDiagnosisSuggestion[];
+  groups: AiDiagnosisGroup[];
   /** Raw AI diagnoses, in AI rank order — sent to /ddx/manual like the old Visit Summary. */
   raw: any[];
   questions: AyuSuggestedQuestion[];

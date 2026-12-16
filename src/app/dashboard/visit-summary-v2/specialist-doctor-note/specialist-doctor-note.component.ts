@@ -57,8 +57,10 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
   readonly referralPriorities = REFERRAL_PRIORITIES;
   readonly followUpTypes = FOLLOW_UP_TYPES;
   readonly isTurnServer = !!environment.isTurnServer;
+  /** The View Prescription button is shown only on NAS. */
+  readonly isNasBrand = environment.brandName === 'NAS';
 
-  prescriptionShared = false;
+  prescriptionShared: boolean = false;
   collapsed: Record<string, boolean> = {};
 
   // Radios start unselected — nothing is pre-picked for the specialist.
@@ -511,6 +513,11 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
     };
     if (!this.followUpUuid) { reset(); return; }
     this.v2Service.deleteObs(this.followUpUuid).subscribe(() => reset());
+  }
+
+  /** Opens the shared prescription (same view as V1's "View Prescription"). */
+  viewPrescription(): void {
+    this.coreService.openVisitPrescriptionModal({ uuid: this.visitUuid });
   }
 
   sharePrescription(): void {

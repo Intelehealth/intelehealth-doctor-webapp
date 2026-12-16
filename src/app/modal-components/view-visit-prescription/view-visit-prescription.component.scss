@@ -303,3 +303,26 @@
   display: flex;
   flex-wrap: wrap;
 }
+
+/* NCD BP readings, under the vitals list */
+.bp-readings-title {
+  margin: 16px 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.items-list.bp-readings-list {
+  padding-top: 0;
+}
+
+/* NCD highlight, the same as Visit Summary V2 (BP readings, HbA1c, RBS) */
+.items-list li.ncd-highlight {
+  background: #f3f1ff;
+  border-radius: 6px;
+  margin-left: -10px;
+  padding: 0 10px;
+}
+
+.bp-reading-value {
+  font-weight: 700;
+}

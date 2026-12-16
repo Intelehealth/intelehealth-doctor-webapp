@@ -9,6 +9,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, Subject } from 'rxjs';
 import { AiddxLibraryModule, AiddxService, AiTxService, AillmddxComponent, AillmtxMedicationComponent, AillmtxAdviceComponent, AillmtxTestComponent, AillmtxFollowupComponent, AillmtxReferralComponent, ENVIRONMENT, CONFIG_SERVICE } from 'aiddx-library';
+import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
 import { getCacheData, isFeaturePresent, getSourceEncounterUuids } from 'src/app/utils/utility-functions';
 import { environment } from 'src/environments/environment';
 import { AppConfigService } from 'src/app/services/app-config.service';
@@ -39,7 +40,7 @@ import { InsightService } from 'src/app/services/insight.service';
 import { insightEvents } from 'src/config/insight-events';
 import { ReportAiIssueDialogData } from 'src/app/modal-components/report-ai-issue/report-ai-issue.component';
 import { CoreService } from 'src/app/services/core/core.service';
-import { AiIssueReportService } from 'src/app/services/ai-issue-report.service';
+import { AiIssueReportService, toMedicationPanelSuggestion } from 'src/app/services/ai-issue-report.service';
 
 export const PICK_FORMATS = {
   parse: { dateInput: { month: 'short', year: 'numeric', day: 'numeric' } },
@@ -340,6 +341,10 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
     const identifiers = this.patientInfo?.identifiers || [];
     const idf = identifiers.find((i: any) => i.identifierType?.display === 'OpenMRS ID');
     return idf?.identifier || '';
+  }
+
+  openMedicationPanelReport(): void {
+    this.openReportIssue('ttx_medication', toMedicationPanelSuggestion((this.aillmtxMedicationComponent as any)?.medicationList, this.visit?.uuid));
   }
 
   openReportIssue(aiSurface: ReportAiIssueDialogData['aiSurface'], item?: any): void {
@@ -948,8 +953,12 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
     }
   }
 
+  get aiNotes(): string {
+    return stripAiNotePrefix(this.patientInteractionNotesForm?.value?.value);
+  }
+
   saveDDxNotes(): void {
-    this.aillmddxComponent.getAIDiagnosis(this.patientInteractionNotesForm.value.value);
+    this.aillmddxComponent.getAIDiagnosis(this.aiNotes);
   }
 
   /**
@@ -966,10 +975,10 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
               this.patientInteractionNotesForm.patchValue({ uuid: obs.uuid, value: obs.value });
             }
           });
-          this.aillmddxComponent.getAIDiagnosisWithRetry(this.patientInteractionNotesForm.value.value);
+          this.aillmddxComponent.getAIDiagnosisWithRetry(this.aiNotes);
         },
         error: () => {
-          this.aillmddxComponent.getAIDiagnosisWithRetry(this.patientInteractionNotesForm.value.value);
+          this.aillmddxComponent.getAIDiagnosisWithRetry(this.aiNotes);
         }
       });
   }
@@ -1474,7 +1483,8 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
     const candidate = this.selectedReferrals.length > 0
       ? { speciality: (this.selectedReferrals[0] as any).referral_to, facility: (this.selectedReferrals[0] as any).referral_facility }
       : { speciality: this.addReferralForm.value.speciality, facility: this.addReferralForm.value.facility };
-    if (this.appConfigService?.namco_referral_section && this.isNamcoReferralTarget(candidate.speciality, candidate.facility)) {
+    const isNamcoReferral = this.appConfigService?.namco_referral_section && this.isNamcoReferralTarget(candidate.speciality, candidate.facility);
+    if (isNamcoReferral) {
       // The patient declined consent for the NAMCO referral.
       if (this.isNamcoConsentDeclined) {
         this.toastr.warning(this.translateService.instant("This visit will not be referred to a NAMCO doctor because 'Refer to NAMCO' is set to 'No'."), this.translateService.instant('Referral Not Allowed'));
@@ -1505,6 +1515,7 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
         this.addReferralForm.controls.priority_refer.setValue('Elective');
         this.removeReferral(selectedReferral);
         this.referralSaved.emit(this.referrals);
+        if (isNamcoReferral) { this.removeFollowUpForNamcoReferral(); }
       } else {
         this.toastr.warning(this.translateService.instant('Referral already added, please add another referral.'), this.translateService.instant('Already Added'));
       }
@@ -1530,6 +1541,22 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
     this.addReferralForm.reset();
     this.addReferralForm.controls.priority_refer.setValue('Elective');
     this.referralSaved.emit(this.referrals);
+    if (isNamcoReferral) { this.removeFollowUpForNamcoReferral(); }
+  }
+
+  /**
+  * A NAMCO referral was added: follow-up doesn't apply to it, so remove a "Yes" follow-up and say why.
+  * @returns {void}
+  */
+  removeFollowUpForNamcoReferral(): void {
+    const want = this.followUpForm.value.wantFollowUp;
+    if (want !== 'Yes' && want !== 'Да') { return; }
+    if (this.followUpForm.value.uuid) {
+      this.deleteFollowUp();
+    } else {
+      this.followUpForm.patchValue({ wantFollowUp: '', followUpDate: null, followUpTime: null, followUpReason: null, followUpType: this.isTurnServer ? 'Telemedicine' : null });
+    }
+    this.toastr.warning(this.translateService.instant('Follow-up is not applicable for a Namco referral, so it has been removed.'), this.translateService.instant('Follow-up Removed'));
   }
 
   /**

@@ -389,6 +389,21 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   box-shadow: none;
 }
 
+// NCD Screening card: first card in the content panel, scrolling with the other cards.
+.vs2-ncd {
+  flex: 0 0 auto;
+  margin-top: 18px;
+}
+
+.vs2-page.vs2-page-has-ncd {
+  overflow-y: auto;
+
+  .vs2-body {
+    flex: 0 0 auto;
+    height: calc(100vh - #{$app-header-h} - 32px);
+  }
+}
+
 .vs2-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -631,45 +646,86 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   color: $navy;
 }
 
+// Vitals / Diagnostics: separate cards with a green left edge (per design)
 .vs2-vitals-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  border-top: 1px solid $border;
-  border-left: 1px solid $border;
-  border-radius: 8px;
-  overflow: hidden;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 8px;
 }
 
 .vs2-vital-cell {
-  border-right: 1px solid $border;
-  border-bottom: 1px solid $border;
-  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  position: relative;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 12px;
-    bottom: 12px;
-    width: 3px;
-    border-radius: 3px;
-    background: $green;
-  }
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  background: $card-bg;
+  border-left: 2px solid $green;
+  border-radius: 6px;
 }
 
 .vs2-vital-label {
-  color: $grey-text;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: $navy;
 }
 
 .vs2-vital-value {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
+  line-height: 1.4;
   color: $navy;
+}
+
+// NCD: Blood Pressure readings under the vitals grid
+.vs2-subhead.vs2-bp-title {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 22px 0 10px;
+}
+
+.vs2-bp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.vs2-bp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: #f3f1ff;
+  border-left: 2px solid $green;
+  border-radius: 6px;
+}
+
+.vs2-vital-cell.vs2-ncd-highlight {
+  background: #f3f1ff;
+}
+
+.vs2-bp-label {
+  font-size: 14px;
+  line-height: 1.4;
+  color: $navy;
+}
+
+.vs2-bp-value {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: $navy;
+}
+
+@media (max-width: 768px) {
+  .vs2-vitals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vs2-bp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .vs2-thumb-row,
@@ -1620,6 +1676,189 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   }
 }
 
+.vs2-dx-group-legend {
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: $grey-text;
+}
+
+.vs2-dx-group {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 14px 16px 12px 20px;
+  background: $card-bg;
+  border: 1px solid $border;
+  border-radius: 12px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: $navy;
+    border-radius: 12px 0 0 12px;
+  }
+
+  &.vs2-dx-group-rank-1::before { opacity: 1; }
+  &.vs2-dx-group-rank-2::before { opacity: 0.75; }
+  &.vs2-dx-group-rank-3::before { opacity: 0.55; }
+  &.vs2-dx-group-rank-4::before { opacity: 0.4; }
+
+  &.vs2-dx-group-less {
+    opacity: 0.7;
+    border-style: dashed;
+  }
+}
+
+.vs2-dx-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: $navy;
+}
+
+.vs2-dx-group-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vs2-dx-group-pct {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: $navy;
+}
+
+.vs2-dx-group-pct-cap {
+  font-size: 11px;
+  font-weight: 400;
+  color: $grey-text;
+}
+
+.vs2-dx-group-tag {
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: $grey-text;
+  background: $grey-soft;
+}
+
+.vs2-dx-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: $grey-soft;
+  overflow: hidden;
+}
+
+.vs2-dx-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: $navy;
+}
+
+.vs2-dx-bar-family {
+  margin-bottom: 12px;
+}
+
+.vs2-dx-bar-mini {
+  flex: 0 0 56px;
+  width: 56px;
+}
+
+.vs2-dx-member-block {
+  margin-bottom: 10px;
+}
+
+.vs2-dx-member-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.vs2-dx-member-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.vs2-dx-member-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+  color: $grey-text;
+}
+
+.vs2-dx-member-why {
+  margin-top: 4px;
+  font-size: 12px;
+  color: $grey-text;
+}
+
+.vs2-dx-group-foot {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid $border;
+}
+
+.vs2-dx-group-note {
+  font-size: 12px;
+  color: $grey-text;
+  margin-bottom: 4px;
+}
+
+.vs2-dx-group-note-title {
+  font-weight: 600;
+}
+
+.vs2-dx-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: $navy;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid $navy; outline-offset: 2px; }
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.vs2-dx-toggle-more {
+  display: block;
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.vs2-dx-group-list {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
 .vs2-dx-info-wrap {
   position: relative;
   display: inline-flex;
@@ -1666,26 +1905,33 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
 }
 
 .vs2-dx-search {
+  // Same field as the Test section's dropdowns (mobilab-test "mbt-select").
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: $section-bg;
-  border: 1px solid $border;
-  border-radius: 999px;
-  padding: 0 16px;
-  min-height: 46px;
+  gap: 18px;
+  background: #f7f6fd;
+  border: 1px solid #e9e7f6;
+  border-radius: 8px;
+  padding: 0 20px 0 18px;
+  min-height: 56px;
   margin-bottom: 12px;
 
-  .vs2-dx-search-icon,
-  .vs2-dx-search-clear {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: $grey-text;
+  &:focus-within {
+    border-color: $purple;
+  }
+
+  .vs2-dx-search-icon {
+    width: 22px;
+    height: 22px;
     flex: none;
   }
 
   .vs2-dx-search-clear {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: #7c7a96;
+    flex: none;
     cursor: pointer;
   }
 
@@ -1694,11 +1940,11 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
     border: 0;
     outline: none;
     background: transparent;
-    font-size: 15px;
+    font-size: 17px;
     color: $navy;
 
     &::placeholder {
-      color: $grey-text;
+      color: #7c7a96;
     }
   }
 }
@@ -2421,6 +2667,7 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
 .vs2-share-row {
   display: flex;
   justify-content: flex-start;
+  gap: 12px;
   margin-top: 16px;
 }
 
@@ -2708,6 +2955,9 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   .vs2-body {
     flex-direction: column;
     overflow: visible;
+  }
+  .vs2-page.vs2-page-has-ncd .vs2-body {
+    height: auto;
   }
   .vs2-sidebar {
     flex-basis: auto;

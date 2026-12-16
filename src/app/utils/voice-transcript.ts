@@ -5,6 +5,7 @@ export interface VoiceTranscriptFlags {
   record_transcribe_mobile: boolean;
   feed_ai_ddx: boolean;
   autofill_doctor_notes: boolean;
+  shadow_mode?: boolean | number | string;
 }
 
 export interface VoiceTranscriptConfig {
@@ -17,7 +18,7 @@ export const VOICE_TRANSCRIPT_SOURCE_LABELS: Record<VoiceTranscriptSource, strin
   mobile: 'Mobile'
 };
 
-const SOURCE_FLAG: Record<VoiceTranscriptSource, keyof VoiceTranscriptFlags> = {
+const SOURCE_FLAG: Record<VoiceTranscriptSource, 'record_transcribe_webapp' | 'record_transcribe_mobile'> = {
   webapp: 'record_transcribe_webapp',
   mobile: 'record_transcribe_mobile'
 };
@@ -43,6 +44,42 @@ export function isVoiceTranscriptEnabled(cfg: VoiceTranscriptConfig | null | und
   const flag = SOURCE_FLAG[source];
   return !!flag && parseFlags(cfg.ai_llm_voice_transcript)[flag] === true;
 }
+
+export function isVoiceTranscriptShadowMode(cfg: VoiceTranscriptConfig | null | undefined): boolean {
+  if (!cfg) return false;
+  return isOn(parseFlags(cfg.ai_llm_voice_transcript).shadow_mode);
+}
+
+export function isAiNoteLabelVisible(cfg: VoiceTranscriptConfig | null | undefined): boolean {
+  if (!cfg || !isOn(cfg.ai_llm_voice_transcript_section)) return false;
+  return !isVoiceTranscriptShadowMode(cfg);
+}
+
+export const AI_NOTE_PREFIX = 'ai generated summary:';
+
+export function isAiGeneratedNote(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  return value.replace(/^\s+/, '').toLowerCase().startsWith(AI_NOTE_PREFIX);
+}
+
+export function stripAiNotePrefix(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const lead = value.match(/^\s*/)?.[0].length || 0;
+  if (!value.slice(lead).toLowerCase().startsWith(AI_NOTE_PREFIX)) return value;
+  return value.slice(lead + AI_NOTE_PREFIX.length).replace(/^\s+/, '');
+}
+
+export type VoiceFeedbackReason = 'incorrect' | 'not_said' | 'missing' | 'unsafe' | 'other';
+
+export const VOICE_FEEDBACK_REASONS: { value: VoiceFeedbackReason; label: string }[] = [
+  { value: 'incorrect', label: 'Incorrect information' },
+  { value: 'not_said', label: 'Patient never said this' },
+  { value: 'missing', label: 'Missing information' },
+  { value: 'unsafe', label: 'Unsafe or harmful' },
+  { value: 'other', label: 'Other' }
+];
+
+export const VOICE_FEEDBACK_COMMENT_MAX = 1000;
 
 export interface SummaryField {
   label: string;

@@ -230,7 +230,8 @@
   background: #EFE8FF;
   color: var(--color-darkBlue);
 
-  &.status-uploaded {
+  &.status-uploaded,
+  &.rating-helpful {
     background: #E6FFF3;
     color: #0A7A45;
   }
@@ -245,7 +246,8 @@
     color: var(--color-gray);
   }
 
-  &.status-failed {
+  &.status-failed,
+  &.rating-flag {
     background: #FDECEC;
     color: #B42318;
   }

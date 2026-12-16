@@ -18,7 +18,7 @@ export class PastVisitsComponent {
   previewEyeImages(index: number): void {
     this.coreService.openImagesPreviewModal({
       startIndex: index,
-      source: (this.visit?.eyeImages || []).map(src => ({ src }))
+      source: this.visit?.eyeImages || []
     }).subscribe();
   }
 
@@ -28,7 +28,7 @@ export class PastVisitsComponent {
     if (startIndex < 0) { return; }
     this.coreService.openImagesPreviewModal({
       startIndex,
-      source: images.map(d => ({ src: d.src }))
+      source: images.map(d => ({ src: d.src, comment: d.comment }))
     }).subscribe();
   }
 

@@ -1,5 +1,7 @@
 import { Injectable, Injector } from "@angular/core";
 import { Router } from "@angular/router";
+import { MatDialog } from "@angular/material/dialog";
+import { isKeptOnLogout } from "../core/dialogs/logout-dialogs";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
 import { environment } from "src/environments/environment";
@@ -138,6 +140,7 @@ export class AuthService {
   * @return {void}
   */
   logOut() {
+    this.closeOpenDialogs();
     // remove user from local storage to log user out
     let headers: HttpHeaders = new HttpHeaders();
     headers = headers.set('Authorization', `Basic ${this.base64Cred}`);
@@ -157,6 +160,23 @@ export class AuthService {
       this.permissionsService.flushPermissions();
       this.rolesService.flushRoles();
       this.router.navigate(['/session/login']);
+    });
+  }
+
+  private closeOpenDialogs() {
+    let openDialogs = [];
+    try {
+      const dialog = this.injector.get(MatDialog, null);
+      openDialogs = Array.isArray(dialog?.openDialogs) ? [...dialog.openDialogs] : [];
+    } catch (e) {
+      console.warn('[auth] could not read open dialogs on logout', e?.message);
+    }
+    openDialogs.filter(ref => !!ref && !isKeptOnLogout(ref.id)).forEach(ref => {
+      try {
+        ref.close();
+      } catch (e) {
+        console.warn('[auth] could not close dialog on logout', ref.id, e?.message);
+      }
     });
   }
 

@@ -1,0 +1,49 @@
+<div class="intel-con-modal doctor-intake-feedback-modal" data-test-id="doctorIntakeFeedbackModal">
+  <div class="modal-con mt-2">
+    <h6 data-test-id="lblDoctorIntakeFeedbackTitle">{{ 'Doctor Satisfaction Feedback' | translate }}</h6>
+    <p class="text-muted mt-1" data-test-id="lblDoctorIntakeFeedbackSubtitle">
+      {{ 'Please share your feedback on this consultation. Questions marked * are required.' | translate }}
+    </p>
+
+    <div class="feedback-list">
+      <div class="feedback-question" *ngFor="let q of questions; let qi = index"
+        [class.missing]="showMissing && !isValid(q)" [attr.data-test-id]="'feedbackQuestion' + qi">
+        <div class="question-label">
+          {{ qi + 1 }}. {{ q.label | translate }}
+          <span class="required-star" *ngIf="q.mandatory">*</span>
+        </div>
+
+        <div class="option-list">
+          <label class="option-item" *ngFor="let opt of q.options"
+            [class.selected]="answers[q.key] === opt.code"
+            [attr.data-test-id]="'feedbackOption_' + q.key + '_' + opt.code">
+            <input type="radio" [name]="q.key" [value]="opt.code"
+              [checked]="answers[q.key] === opt.code"
+              (change)="select(q.key, opt.code)" />
+            <span>{{ opt.label | translate }}</span>
+          </label>
+        </div>
+
+        <textarea *ngIf="answers[q.key] === OTHER" class="form-control mt-2" rows="2" [maxlength]="otherMaxLength"
+          [(ngModel)]="otherText[q.key]"
+          [attr.data-test-id]="'feedbackOther_' + q.key"
+          [placeholder]="'Please specify (required)' | translate"></textarea>
+      </div>
+    </div>
+
+    <p class="error-text mt-2" *ngIf="errorMsg" data-test-id="lblDoctorIntakeFeedbackError">{{ errorMsg | translate }}</p>
+  </div>
+
+  <div class="modal-action-btn-con">
+    <!-- Feedback is optional (PO): Cancel skips it and continues to the share success popup. -->
+    <button class="modal-btn white-btn mr-3" type="button" [disabled]="saving"
+      (click)="cancel()" data-test-id="btnCancelDoctorIntakeFeedback">
+      {{ 'Cancel' | translate }}
+    </button>
+    <!-- Always clickable; shown lighter until the required questions are answered. -->
+    <button class="modal-btn blue-btn submit-btn" type="button" [class.incomplete]="!canSubmit" [disabled]="saving"
+      (click)="submit()" data-test-id="btnSubmitDoctorIntakeFeedback">
+      {{ (saving ? 'Saving...' : 'Submit Feedback') | translate }}
+    </button>
+  </div>
+</div>
