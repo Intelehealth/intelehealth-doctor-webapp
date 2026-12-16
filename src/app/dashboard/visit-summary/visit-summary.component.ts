@@ -3052,7 +3052,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
           const namcoReferral = this.getConfirmedNamcoReferral();
           // Mobilab tests not booked yet: shown in the Share dialog, booked on its Confirm (one Confirm, like the NAMCO referral)
           const mobilabBooking = this.mobilabTestEnabled ? this.mobilabService.pendingBooking(this.tests) : null;
-          // ABDM: let the doctor pick HI types first. Popup opens only if abha_section is on and the patient has
+          // ABDM: let the doctor pick HI types first. Popup opens only if ABDM M2 is on (abha_section + abdmM2 feature) and the patient has
           // ABHA number + ABHA address; otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
           let abdmHiTypes: string[] = [];
           this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(
