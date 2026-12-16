@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { environment } from 'src/environments/environment';
 import { TranslateService } from '@ngx-translate/core';
 import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper.service';
 import { VisitSummaryV2Service, CurrentVisitData } from './visit-summary-v2.service';
@@ -358,5 +359,72 @@ describe('VisitSummaryV2Service AI diagnosis groups', () => {
     const why = out[0].members.map((m: any) => m.whyAboveNext).sort();
     expect(why).toEqual(['', '', 'cough, tuberculosis (mother)']);
     expect(out[1].whyFamily).toEqual([]);
+  });
+});
+
+describe('VisitSummaryV2Service - removeManualDiagnoses', () => {
+  let http: jasmine.SpyObj<HttpClient>;
+  let service: VisitSummaryV2Service;
+  let warn: jasmine.Spy;
+
+  beforeEach(() => {
+    http = jasmine.createSpyObj('HttpClient', ['post']);
+    http.post.and.returnValue(of({ status: 'success' }));
+    const diagnosisService: any = {
+      removeManualDiagnosis: (v: string, n: string[]) => http.post(`${environment.mindmapURL}/ddx/manual/remove`, { visitUuid: v, diagnoses: n })
+    };
+    service = new VisitSummaryV2Service(
+      {} as any, diagnosisService, {} as any, {} as any, {} as any,
+      {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
+    );
+    warn = spyOn(console, 'warn');
+  });
+
+  const run = (visit: any, names: any) => {
+    let out: any = 'unset';
+    service.removeManualDiagnoses(visit, names).subscribe(v => (out = v));
+    return out;
+  };
+
+  it('posts to /ddx/manual/remove with visitUuid and names', () => {
+    run('v1', ['Asthma']);
+    expect(http.post).toHaveBeenCalledWith(`${environment.mindmapURL}/ddx/manual/remove`, { visitUuid: 'v1', diagnoses: ['Asthma'] });
+  });
+
+  [null, undefined, ''].forEach(v => {
+    it(`skips when visitUuid is ${JSON.stringify(v)}`, () => {
+      expect(run(v, ['Asthma'])).toBeNull();
+      expect(http.post).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalled();
+    });
+  });
+
+  [null, undefined, 'Asthma', {}, 5, [], ['', '  ', null, 5]].forEach(n => {
+    it(`skips when names is ${JSON.stringify(n)}`, () => {
+      expect(run('v1', n)).toBeNull();
+      expect(http.post).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalled();
+    });
+  });
+
+  it('does not log diagnosis names', () => {
+    run('v1', ['Secret']);
+    run('v1', []);
+    expect(JSON.stringify(warn.calls.allArgs())).not.toContain('Secret');
+  });
+
+  it('trims and de-dupes case-insensitively', () => {
+    run('v1', ['  Asthma ', 'asthma', 'ASTHMA', 'Fever', '', null]);
+    expect(http.post.calls.mostRecent().args[1]).toEqual({ visitUuid: 'v1', diagnoses: ['Asthma', 'Fever'] });
+  });
+
+  it('emits null and does not throw on HTTP error', () => {
+    http.post.and.returnValue(throwError({ status: 502 }));
+    let out: any = 'unset';
+    let errored = false;
+    service.removeManualDiagnoses('v1', ['Asthma']).subscribe({ next: v => (out = v), error: () => (errored = true) });
+    expect(errored).toBeFalse();
+    expect(out).toBeNull();
+    expect(warn).toHaveBeenCalledWith('[ddx-manual-remove] failed', { visitUuid: 'v1', status: 502 });
   });
 });
