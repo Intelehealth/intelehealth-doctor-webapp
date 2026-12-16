@@ -615,14 +615,25 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       });
     };
     if (dx.uuid) {
-      this.v2Service.deleteObs(dx.uuid).subscribe(() => pullIntoEditor());
+      this.v2Service.deleteObs(dx.uuid).subscribe(() => {
+        pullIntoEditor();
+        this.removeManualDiagnoses([dx.name]);
+      });
       return;
     }
     pullIntoEditor();
   }
 
   deleteDiagnosis(index: number, uuid?: string): void {
-    this.v2Service.removeDraftItem(this.addedDiagnoses, index, uuid);
+    const name = this.addedDiagnoses[index]?.name;
+    this.v2Service.removeDraftItem(this.addedDiagnoses, index, uuid, () => {
+      if (uuid) { this.removeManualDiagnoses([name]); }
+    });
+  }
+
+  private removeManualDiagnoses(names: string[]): void {
+    if (isFeaturePresent('dp_diagnosis_secondary')) { return; }
+    this.v2Service.removeManualDiagnoses(this.visitUuid, names).subscribe();
   }
 
   get medicationPanelState(): AiMedicationState {
