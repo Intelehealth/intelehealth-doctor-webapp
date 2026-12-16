@@ -13,17 +13,17 @@ on:
       runner:
         description: "Runner to use"
         type: choice
-        default: github-hosted
+        default: self-hosted
         options:
-          - github-hosted
           - self-hosted
+          - github-hosted
   push:
     branches:
       - staging_master
 
 jobs:
   set-matrix:
-    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner != 'github-hosted' && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     outputs:
       targets: ${{ steps.set.outputs.targets }}
     steps:
@@ -38,7 +38,7 @@ jobs:
 
   build-and-deploy:
     needs: set-matrix
-    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted","linux","x64"]') || (matrix.target == 'pathqa' && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner != 'github-hosted' && fromJSON('["self-hosted","linux","x64"]') || (matrix.target == 'pathqa' && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     strategy:
       fail-fast: false
       matrix:
@@ -110,7 +110,7 @@ jobs:
           scp -i "$SSH_DIR/id_rsa" -o "UserKnownHostsFile=$SSH_DIR/known_hosts" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$REMOTE_USER@$DEPLOY_HOST:/home/ubuntu/deploy/webapp/.env" .env
 
       - name: Set up QEMU for cross-arch build
-        if: inputs.runner == 'self-hosted' && steps.resolve.outputs.platform == 'linux/arm64'
+        if: inputs.runner != 'github-hosted' && steps.resolve.outputs.platform == 'linux/arm64'
         uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
