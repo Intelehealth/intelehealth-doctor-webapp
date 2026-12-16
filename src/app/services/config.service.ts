@@ -595,6 +595,16 @@ export class ConfigService {
   }
 
   /**
+   * Add a specialty with its prescription notes.
+   * @param {{ specialty: string; notes: string[]; platform?: string }} body - specialty name, non-empty notes, platform
+   * @return {Observable<any>}
+   */
+  createPrescriptionNote(body: { specialty: string; notes: string[]; platform?: string }): Observable<any> {
+    const url = `${this.baseURL}/prescription-notes/create`;
+    return this.http.post(url, body);
+  }
+
+  /**
    * Toggle is_enabled for a specialty's prescription notes.
    * @param {number} id - id of the prescription-notes row
    * @param {boolean} is_enabled - enabled status true/false
