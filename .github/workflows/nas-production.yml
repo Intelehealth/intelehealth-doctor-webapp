@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - nas_production_master
+  workflow_dispatch:
 
 concurrency:
   group: webapp-deploy-nasprod
@@ -12,8 +13,8 @@ concurrency:
 jobs:
   build-and-deploy:
     name: build-and-deploy
-    if: github.ref == 'refs/heads/nas_production_master'
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/nas_production_master' || github.ref == 'refs/heads/tmp/selfhosted-nasprod'
+    runs-on: [self-hosted, linux, x64]
 
     env:
       DEPLOY_HOST: ${{ secrets.NASPROD_HOST }}
@@ -41,7 +42,7 @@ jobs:
 
       - name: Build and Save Docker Image
         run: |
-          docker build -t intelehealth-webapp:latest .
+          docker build --platform linux/amd64 -t intelehealth-webapp:latest .
           docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
 
       - name: Upload Image to Server
