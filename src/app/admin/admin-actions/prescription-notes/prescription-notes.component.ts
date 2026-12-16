@@ -9,7 +9,7 @@ import { PrescriptionNotesModel } from 'src/app/model/model';
 import { ConfigService } from 'src/app/services/config.service';
 import { getCacheData } from 'src/app/utils/utility-functions';
 import { languages } from 'src/config/constant';
-import { PrescriptionNotesEditComponent } from 'src/app/modal-components/prescription-notes-edit/prescription-notes-edit.component';
+import { IPrescriptionNotesCreate, PrescriptionNotesEditComponent } from 'src/app/modal-components/prescription-notes-edit/prescription-notes-edit.component';
 
 @Component({
   selector: 'app-prescription-notes',
@@ -120,6 +120,45 @@ export class PrescriptionNotesComponent implements OnInit {
           this.toastr.error(err?.error?.error?.message || err?.message || 'Unable to update notes');
         },
       );
+    });
+  }
+
+  /**
+   * Open the dialog to add a specialty with its notes. The specialty is picked from the enabled
+   * specializations (what doctors' profiles use, so the notes match on the prescription) that
+   * don't have notes yet.
+   */
+  openAdd(): void {
+    this.configService.getDoctorSpecialities().subscribe((res: any) => {
+      const added = new Set(this.data.map((r) => (r.specialty || '').trim().toLowerCase()));
+      const specialtyOptions: string[] = (res?.specializations || [])
+        .filter((s: { name?: string; is_enabled?: boolean }) => s?.is_enabled && s?.name)
+        .map((s: { name: string }) => s.name.trim())
+        .filter((name: string) => !added.has(name.toLowerCase()))
+        .sort((a: string, b: string) => a.localeCompare(b));
+
+      const dialogRef = this.dialog.open(PrescriptionNotesEditComponent, {
+        panelClass: 'modal-md',
+        hasBackdrop: true,
+        disableClose: true,
+        data: { notes: [], specialtyOptions },
+      });
+
+      dialogRef.componentInstance.onCreate.subscribe((body: IPrescriptionNotesCreate) => {
+        this.configService.createPrescriptionNote(body).subscribe(
+          () => {
+            dialogRef.close();
+            this.toastr.success(
+              this.translateService.instant('Specialty added.'),
+              this.translateService.instant('Update successful!'),
+            );
+            this.getPrescriptionNotes();
+          },
+          (err) => {
+            this.toastr.error(err?.error?.error?.message || err?.error?.message || err?.message || 'Unable to add specialty');
+          },
+        );
+      });
     });
   }
 

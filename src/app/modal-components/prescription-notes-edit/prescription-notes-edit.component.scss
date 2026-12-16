@@ -187,3 +187,28 @@
     }
   }
 }
+
+/* Add mode: specialty + platform fields */
+.add-field {
+  margin-bottom: 16px;
+
+  .error-text {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--color-lightRed);
+  }
+
+  label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    color: var(--color-darkestBlue);
+  }
+}
+
+.notes-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--color-darkestBlue);
+}
