@@ -110,11 +110,13 @@ jobs:
           scp -i "$SSH_DIR/id_rsa" -o "UserKnownHostsFile=$SSH_DIR/known_hosts" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$REMOTE_USER@$DEPLOY_HOST:/home/ubuntu/deploy/webapp/.env" .env
 
       - name: Set up QEMU for cross-arch build
-        if: inputs.runner != 'github-hosted' && steps.resolve.outputs.platform == 'linux/arm64'
+        if: inputs.runner != 'github-hosted' && steps.resolve.outputs.platform == 'linux/arm64' && runner.arch == 'X64'
         uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver: ${{ inputs.runner != 'github-hosted' && 'docker' || 'docker-container' }}
 
       - name: Build and Save Docker Image
         env:

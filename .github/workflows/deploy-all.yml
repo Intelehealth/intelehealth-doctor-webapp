@@ -115,6 +115,8 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver: ${{ inputs.runner != 'github-hosted' && 'docker' || 'docker-container' }}
 
       - name: Build and Save Docker Image
         env:
