@@ -1,7 +1,7 @@
 <div class="title-con position-relative" mat-dialog-title data-test-id="prescriptionNotesModalHeader">
   <h6 class="mb-0 text-left">
-    {{ 'Edit prescription notes' | translate }}
-    <span class="specialty-pill">{{ specialty | translate }}</span>
+    {{ (isAdd ? 'Add specialty' : 'Edit prescription notes') | translate }}
+    <span class="specialty-pill" *ngIf="!isAdd">{{ specialty | translate }}</span>
   </h6>
   <div class="close-btn-con">
     <button class="modal-close-btn" (click)="handleCancel()" data-test-id="btnCloseEditNotes">
@@ -15,6 +15,32 @@
     <div class="container-fluid">
       <p class="hint">{{ 'Each line is shown as a bullet point on the printed prescription.' | translate }}</p>
       <form [formGroup]="form" (ngSubmit)="handleSubmit()" data-test-id="formPrescriptionNotes">
+        <!-- Add mode: specialty (from the enabled specializations not added yet) and platform -->
+        <ng-container *ngIf="isAdd">
+          <div class="add-field">
+            <label for="ddPrescriptionNotesSpecialty">{{ 'Specialty' | translate }}</label>
+            <ng-select
+              labelForId="ddPrescriptionNotesSpecialty"
+              formControlName="specialty"
+              [items]="specialtyOptions"
+              [clearable]="false"
+              placeholder="{{ 'Select specialty' | translate }}"
+              notFoundText="{{ 'All specialties are already added' | translate }}"
+              data-test-id="ddPrescriptionNotesSpecialty"
+            ></ng-select>
+            <div *ngIf="form.get('specialty')?.invalid && form.get('specialty')?.touched" class="error-text">
+              {{ 'Specialty is required.' | translate }}
+            </div>
+          </div>
+          <div class="add-field">
+            <label for="ddPrescriptionNotesPlatform">{{ 'Platform' | translate }}</label>
+            <select id="ddPrescriptionNotesPlatform" class="form-control" formControlName="platform" data-test-id="ddPrescriptionNotesPlatform">
+              <option *ngFor="let p of platforms" [value]="p">{{ p | translate }}</option>
+            </select>
+          </div>
+          <label class="notes-label">{{ 'Notes' | translate }}</label>
+        </ng-container>
+
         <div formArrayName="notes">
           <div
             class="note-row"
