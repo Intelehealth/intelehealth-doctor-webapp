@@ -22,7 +22,7 @@ describe('DoctorNoteComponent', () => {
 
 describe('DoctorNoteComponent AI section flags', () => {
   const build = (aiLlm: any) =>
-    new DoctorNoteComponent({ isMCCUser: () => false } as any, null, null, null, { ai_llm: aiLlm } as any);
+    new DoctorNoteComponent({ isMCCUser: () => false } as any, null, null, null, { ai_llm: aiLlm } as any, null, null);
 
   const cases: [string, string][] = [
     ['showAiAdvice', 'ai_ttx_advice'],
