@@ -1114,7 +1114,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     const namcoReferral = this.namcoReferral?.confirmedNamcoReferral || null;
     // Mobilab tests not booked yet: shown in the Share dialog, booked on its Confirm (one Confirm, like the NAMCO referral)
     const mobilabBooking = this.mobilabEnabled ? this.mobilabService.pendingBooking(this.tests) : null;
-    // ABDM: popup opens only if abha_section is on and the patient has ABHA number + ABHA address;
+    // ABDM: popup opens only if ABDM M2 is on (abha_section + abdmM2 feature) and the patient has ABHA number + ABHA address;
     // otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
     this.abdmService.resolveAbhaDetails(this.patientInfo, this.visit?.attributes);
     this.abdmHiTypes = [];
