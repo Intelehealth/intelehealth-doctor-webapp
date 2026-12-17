@@ -10,7 +10,7 @@ import * as pdfFonts from 'pdfmake/build/vfs_fonts';
 import { Observable, Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { conceptIds, doctorDetails, TESTING_FACILITIES, visitTypes, NCD_HIGHLIGHT } from 'src/config/constant';
-import { isNcdEligible } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
+import { isNcdEligible, isNcdScreeningEncounter } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
 import { DiagnosisModel, DiagnosticName, DiagnosticUnit, EncounterModel, EncounterProviderModel, FollowUpDataModel, MedicineModel, ObsApiResponseModel, ObsModel, PatientHistoryModel, PatientIdentifierModel, PatientModel, PatientRegistrationFieldsModel, PatientVisitSection, PersonAttributeModel, ProviderAttributeModel, ReferralModel, StandardMedicineModel, TestModel, VisitAttributeModel, VisitModel, VitalModel } from 'src/app/model/model';
 (<any>pdfMake).vfs = pdfFonts.pdfMake.vfs;
 import { precription } from "../../utils/base64"
@@ -59,6 +59,7 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   tests: TestModel[] = [];
   /** Mobilab on and the patient NCD eligible: tests show as "Test" (Testing Facility | Test), like the visit summary. */
   mobilabTestEnabled = false;
+  hasNcdData = false;
   testRows: { facility: string; tests: string[] }[] = [];
   referrals: ReferralModel[] = [];
   followUp: FollowUpDataModel;
@@ -150,6 +151,7 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
       if (visit) {
         this.visit = visit;
         this.mobilabTestEnabled = !!this.appConfigService?.mobilab_section && isNcdEligible(visit.encounters);
+        this.hasNcdData = (visit.encounters || []).some(isNcdScreeningEncounter);
         this.checkVisitStatus(visit.encounters);
         this.visitService.patientInfo(visit.patient.uuid).subscribe((patient: PatientModel) => {
           if (patient) {
@@ -318,9 +320,9 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   }
 
   /** NCD BP readings; when present they replace the single SBP/DBP rows of the vitals list. */
-  /** NCD tests highlighted like Visit Summary V2: HbA1c and RBS, when the NCD feature is on. */
+  /** NCD tests highlighted like Visit Summary V2: HbA1c and RBS, on visits with NCD screening data. */
   isNcdHighlight(d: VitalModel): boolean {
-    return !!(this.appConfigService as any)?.ncd_section && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar');
+    return !!(this.appConfigService as any)?.ncd_section && this.hasNcdData && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar');
   }
 
   /** HbA1c and RBS (the NCD tests) are shown in bold. */

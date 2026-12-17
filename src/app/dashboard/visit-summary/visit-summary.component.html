@@ -497,7 +497,7 @@
                       <!-- Diagnosis -->
                       <ng-container *ngSwitchCase="pvsConstant['diagnostics'].key">
                         <ul class="items-list">
-                          <li *ngFor="let d of diagnostics" [class.ncd-highlight]="appConfigService?.ncd_section && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar')">
+                          <li *ngFor="let d of diagnostics" [class.ncd-highlight]="ncdScreening && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar')">
                             <div class="list-item">
                               <label data-test-id="etDiagnosisConDets" [style.font-weight]="(d?.name === 'HbA1c' || d?.key === 'random_blood_sugar') ? 'bold' : null">{{ d?.name | translate }}</label>
                               <div class="list-item-content" data-test-id="etDiagnosisDataConDets">
