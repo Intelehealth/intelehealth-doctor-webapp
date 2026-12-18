@@ -7,8 +7,10 @@ import { environment } from 'src/environments/environment';
 import { AppConfigService } from '../services/app-config.service';
 import { VisitService } from '../services/visit.service';
 import { PatientModel, VisitAttributeModel } from '../model/model';
+import { isFeaturePresent } from '../utils/utility-functions';
 import {
   ABDM_API,
+  ABDM_M2_FEATURE,
   ABDM_DOCTOR_DOCUMENT,
   ABDM_VISIT_ATTRIBUTE_TYPES,
   ABHA_IDENTIFIER_TYPES,
@@ -41,11 +43,19 @@ export class AbdmService {
   ) { }
 
   /**
-   * Master switch for every ABDM feature: driven only by the admin config "ABHA section" (abha_section).
-   * resolveAbhaDetails(), selectHiTypes() and linkVisitToABDM() all no-op when this is false.
+   * ABHA switch: the admin config "ABHA section" (abha_section).
+   * Only resolveAbhaDetails() uses it on its own, because the patient header shows the ABHA number/address too.
    */
   get isEnabled(): boolean {
     return !!this.appConfigService.abha_section;
+  }
+
+  /**
+   * ABDM M2 switch: abha_section on AND 'abdmM2' in FEATURES_LIST.
+   * Gates the HI-type popup (selectHiTypes), linkVisitToABDM() and the doctor's additional documents.
+   */
+  get isM2Enabled(): boolean {
+    return this.isEnabled && isFeaturePresent(ABDM_M2_FEATURE);
   }
 
   // ---------------------------------------------------------------------------
@@ -75,13 +85,13 @@ export class AbdmService {
   }
 
   /**
-   * Whether the patient can be linked to ABDM: abha_section enabled AND patient has
+   * Whether the patient can be linked to ABDM: ABDM M2 enabled (isM2Enabled) AND patient has
    * both an ABHA number and an ABHA address. Gates the HI-type popup and the linking.
    * @param {PatientModel} patient - Patient
    */
   canLinkPatient(patient: PatientModel): boolean {
     const { abhaNumber, abhaAddress } = this.getLinkIdentifiers(patient);
-    return this.isEnabled && !!abhaNumber && !!abhaAddress;
+    return this.isM2Enabled && !!abhaNumber && !!abhaAddress;
   }
 
   // ---------------------------------------------------------------------------
@@ -92,7 +102,7 @@ export class AbdmService {
    * Open the care-context popup so the doctor can pick which HI types to push to ABDM.
    * Emits:
    *  - selected HI types, when the doctor clicks "Send Data"
-   *  - [] when ABDM is not applicable (disabled / patient cannot be linked / skipped) - share continues
+   *  - [] when ABDM is not applicable (M2 disabled / patient cannot be linked / skipped) - share continues
    *  - null when the doctor closes the popup - caller should abort sharing
    * @param {AbdmCareContextData} data - Visit data to preview in the popup
    * @param {boolean} skip - Pass true to bypass the popup (e.g. visit already completed)

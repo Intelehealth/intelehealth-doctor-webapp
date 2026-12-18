@@ -3,10 +3,20 @@ import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 export interface IPrescriptionNotesEditData {
-  id: number;
+  id?: number;
+  specialty?: string;
+  notes: string[];
+  specialtyOptions?: string[];
+}
+
+/** Emitted in add mode. */
+export interface IPrescriptionNotesCreate {
   specialty: string;
+  platform: string;
   notes: string[];
 }
+
+export const PRESCRIPTION_NOTES_PLATFORMS = ['Both', 'Webapp', 'Mobile'];
 
 @Component({
   selector: 'app-prescription-notes-edit',
@@ -15,9 +25,14 @@ export interface IPrescriptionNotesEditData {
 })
 export class PrescriptionNotesEditComponent implements OnInit {
   @Output() onSubmit = new EventEmitter<string[]>();
+  @Output() onCreate = new EventEmitter<IPrescriptionNotesCreate>();
 
   specialty: string;
   form: FormGroup;
+  /** Add mode: no existing row, the admin picks the specialty. */
+  readonly isAdd: boolean;
+  readonly specialtyOptions: string[];
+  readonly platforms = PRESCRIPTION_NOTES_PLATFORMS;
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: IPrescriptionNotesEditData,
@@ -25,8 +40,14 @@ export class PrescriptionNotesEditComponent implements OnInit {
     private fb: FormBuilder,
   ) {
     this.specialty = this.data?.specialty;
+    this.isAdd = !this.data?.id;
+    this.specialtyOptions = this.data?.specialtyOptions || [];
     this.form = this.fb.group({
       notes: this.fb.array([]),
+      ...(this.isAdd ? {
+        specialty: [null, Validators.required],
+        platform: [PRESCRIPTION_NOTES_PLATFORMS[0], Validators.required],
+      } : {}),
     });
   }
 
@@ -64,7 +85,7 @@ export class PrescriptionNotesEditComponent implements OnInit {
 
   handleSubmit(): void {
     if (this.form.invalid) {
-      this.notes.controls.forEach((c) => c.markAllAsTouched());
+      this.form.markAllAsTouched();
       return;
     }
     const cleaned: string[] = this.notes.value
@@ -72,6 +93,10 @@ export class PrescriptionNotesEditComponent implements OnInit {
       .filter((v: string) => v.length > 0);
 
     if (!cleaned.length) {
+      return;
+    }
+    if (this.isAdd) {
+      this.onCreate.emit({ specialty: this.form.value.specialty, platform: this.form.value.platform, notes: cleaned });
       return;
     }
     this.onSubmit.emit(cleaned);

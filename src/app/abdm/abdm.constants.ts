@@ -3,6 +3,12 @@
  * Keep every ABDM-specific UUID / key / label here so the rest of the app stays ABDM-agnostic.
  */
 
+/**
+ * Feature flag (FEATURES_LIST env) that turns on ABDM M2: the HI-type popup on share prescription,
+ * care-context linking and the doctor's additional documents. Needs abha_section on as well.
+ */
+export const ABDM_M2_FEATURE = 'abdmM2';
+
 /** Health Information (HI) types a doctor can choose to push to ABDM for a visit. */
 export enum AbdmHiType {
   OP_CONSULT_RECORD = 'OP Consult Record',

@@ -4,9 +4,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { PatientModel, VisitModel } from 'src/app/model/model';
 import { doctorDetails, languages, visitTypes } from 'src/config/constant';
 import { TranslateService } from '@ngx-translate/core';
-import { deleteCacheData, getCacheData, isNamcoDoctor, setCacheData } from 'src/app/utils/utility-functions';
+import { deleteCacheData, getCacheData, isFeaturePresent, isNamcoDoctor, setCacheData } from 'src/app/utils/utility-functions';
+import { ABDM_M2_FEATURE } from 'src/app/abdm/abdm.constants';
 import { CoreService } from 'src/app/services/core/core.service';
 import { AppConfigService } from 'src/app/services/app-config.service';
+import { environment } from 'src/environments/environment';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper.service';
 import {
@@ -228,7 +230,9 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
         ? [{ key: 'dn-family-history', label: 'Family History Notes', icon: 'assets/svgs/note.svg' }] : []),
       ...(visitSummaryConfig?.past_medical_history_notes
         ? [{ key: 'dn-past-medical-history', label: 'Past Medical History Notes', icon: 'assets/svgs/note.svg' }] : []),
-      ...this.doctorNoteNav
+      ...this.doctorNoteNav,
+      ...(this.appConfigService?.abha_section && isFeaturePresent(ABDM_M2_FEATURE) && !environment.isTurnServer
+        ? [{ key: 'dn-doctor-documents', label: "Doctor's Additional Document", icon: 'assets/svgs/doctor-additional-documents.svg' }] : [])
     ];
     this.loadVisit();
   }

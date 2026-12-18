@@ -1,6 +1,6 @@
 <div class="create-report-modal">
   <div class="modal-title">
-    <h6 class="mb-0">{{ data.title }}</h6>
+    <h6 class="mb-0" [class.long-title]="data.title?.length > 40">{{ data.title }}</h6>
     <button class="modal-close-btn" (click)="close()"><img src="assets/svgs/Close.svg" alt=""
         data-test-id="btnClose"></button>
   </div>

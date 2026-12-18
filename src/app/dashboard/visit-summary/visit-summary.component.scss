@@ -99,7 +99,14 @@
 
 // Patient info + in-progress message container (scrolls with the page, not sticky)
 .patient-sticky-wrap {
-  position: relative;
+  position: sticky;
+  top: 64px;
+  z-index: 100;
+
+  // Turn (IS_TURN_SERVER): patient header scrolls with the page instead of sticking.
+  &.no-sticky {
+    position: static;
+  }
 }
 
 .patient-info-main {

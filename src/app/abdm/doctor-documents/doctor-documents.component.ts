@@ -9,7 +9,7 @@ import { environment } from 'src/environments/environment';
 
 /**
  * Doctor's additional documents (PDFs) for a visit, shared with ABDM as the "Health Document" HI type.
- * Self-contained: loads, uploads and deletes on its own. Renders only when ABDM (abha_section) is enabled.
+ * Self-contained: loads, uploads and deletes on its own. Renders only when ABDM M2 is enabled (abha_section + 'abdmM2' in FEATURES_LIST).
  *
  * v1: <app-abdm-doctor-documents layout="panel" ...> inside the doctor-note <mat-accordion>
  * v2: <app-abdm-doctor-documents layout="section" ...> as a vs2 section card
@@ -40,9 +40,9 @@ export class AbdmDoctorDocumentsComponent implements OnChanges {
     private translateService: TranslateService
   ) { }
 
-  /** Shown when ABDM is on (abha_section), except on Turn (IS_TURN_SERVER), where it is hidden. */
+  /** Shown when ABDM M2 is on (abha_section + 'abdmM2' feature), except on Turn (IS_TURN_SERVER), where it is hidden. */
   get isVisible(): boolean {
-    return this.abdmService.isEnabled && !environment.isTurnServer;
+    return this.abdmService.isM2Enabled && !environment.isTurnServer;
   }
 
   get canEdit(): boolean {
