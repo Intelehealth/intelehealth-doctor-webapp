@@ -501,11 +501,21 @@ export class VisitSummaryV2Service {
     if (typeof value === 'string') {
       return value.trim() ? [{ speciality: '', facility: '', priority: '', reason: value.trim() }] : [];
     }
-    return (Array.isArray(value) ? value : []).map((r: any) => ({
-      speciality: r?.referral_to || '',
-      facility: r?.referral_facility || '',
+    if (value !== undefined && value !== null && !Array.isArray(value)) {
+      console.warn('AI referral ignored: unexpected response type', typeof value);
+    }
+    return (Array.isArray(value) ? value : []).filter((r: any) => {
+      if (!r || typeof r !== 'object') {
+        console.warn('AI referral item skipped: not an object');
+        return false;
+      }
+      const flag = r.referral_required;
+      return !(flag === false || (typeof flag === 'string' && flag.trim().toLowerCase() === 'false'));
+    }).map((r: any) => ({
+      speciality: typeof r.referral_to === 'string' ? r.referral_to.trim() : '',
+      facility: typeof r.referral_facility === 'string' ? r.referral_facility.trim() : '',
       priority: '',
-      reason: r?.remark || ''
+      reason: typeof r.remark === 'string' ? r.remark.trim() : ''
     })).filter((r: any) => !!r.speciality || !!r.reason);
   }
 

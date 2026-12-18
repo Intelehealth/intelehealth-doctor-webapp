@@ -736,6 +736,10 @@
   [referrals]="referrals"
   [visitReferred]="visitReferred"
   [prescriptionShared]="prescriptionShared"
+  [aiReferrals]="aiReferrals"
+  [showAiReferral]="showAiReferral"
+  (reportAiReferral)="openReportIssue('ttx_referral', aiReferrals)"
+  (decisionChange)="onNamcoDecisionChange($event)"
   (namcoSelected)="onNamcoSelected()">
 </app-namco-referral-out>
 
@@ -840,11 +844,11 @@
   <div class="vs2-divider"></div>
   <div class="vs2-section-body" *ngIf="!collapsed['followup']">
 
-  <p class="vs2-namco-note" *ngIf="isNamcoReferralConfirmed">
+  <p class="vs2-namco-note" *ngIf="isFollowUpBlocked">
     Follow-up is not needed as this patient is being referred to a NAMCO doctor.
   </p>
 
-  <div class="vs2-ai-followup" *ngIf="showAiFollowUp && aiFollowUps.length && !isNamcoReferralConfirmed">
+  <div class="vs2-ai-followup" *ngIf="showAiFollowUp && aiFollowUps.length && !isFollowUpBlocked">
     <div class="vs2-ai-dx-head"><h4 class="vs2-ai-dx-title"><img src="assets/svgs/ai-sparkle.svg" alt="" /> AI-Suggested Follow-up</h4>
     <button type="button" class="vs2-report-issue-btn" (click)="openReportIssue('ttx_followup', aiFollowUps)" title="Report an issue with these suggestions">
       <img src="assets/svgs/alert-triangle.svg" alt="" width="20" height="20" />
@@ -862,7 +866,7 @@
   </div>
 
   <!-- Type column only when the follow-up Type can be picked (followUpTypeEnabled). -->
-  <div class="vs2-table vs2-fu-note-table" [class.vs2-fu-note-table-no-type]="!followUpTypeEnabled" *ngIf="followUpUuid">
+  <div class="vs2-table vs2-fu-note-table" [class.vs2-fu-note-table-no-type]="!followUpTypeEnabled" *ngIf="followUpUuid && !isFollowUpBlocked">
     <div class="vs2-table-head">
       <span>Follow Up Requested</span>
       <span *ngIf="followUpTypeEnabled">Type</span>
@@ -886,10 +890,10 @@
   <ng-container *ngIf="!followUpUuid">
     <div class="vs2-form-row">
       <span class="vs2-field-label">Do you want to have follow up with the patient</span>
-      <label class="vs2-radio" [class.vs2-radio-disabled]="isNamcoReferralConfirmed"><input type="radio" name="wantFollowUp" [value]="true" [(ngModel)]="wantFollowUp" [disabled]="isNamcoReferralConfirmed" /> Yes</label>
+      <label class="vs2-radio" [class.vs2-radio-disabled]="isFollowUpBlocked"><input type="radio" name="wantFollowUp" [value]="true" [(ngModel)]="wantFollowUp" [disabled]="isFollowUpBlocked" /> Yes</label>
       <label class="vs2-radio"><input type="radio" name="wantFollowUp" [value]="false" [(ngModel)]="wantFollowUp" (change)="wantFollowUp = false; saveFollowUp()" /> No</label>
     </div>
-    <ng-container *ngIf="wantFollowUp && !isNamcoReferralConfirmed">
+    <ng-container *ngIf="wantFollowUp && !isFollowUpBlocked">
       <ul class="vs2-bullet-list vs2-interaction-list">
       <li *ngIf="followUpTypeEnabled">
       <div class="vs2-form-row">
