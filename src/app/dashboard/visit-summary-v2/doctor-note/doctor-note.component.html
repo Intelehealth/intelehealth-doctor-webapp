@@ -859,8 +859,8 @@
       not account for all relevant factors. Please use your own judgement before acting.
     </div>
     <div class="vs2-dx-quick-row">
-      <button class="vs2-dx-quick" *ngFor="let f of aiFollowUps" (click)="applyAiFollowUp(f)">
-        <mat-icon>add</mat-icon> {{ f.reason || f.duration }}<ng-container *ngIf="f.reason && f.duration && !f.reason.includes(f.duration)"> - {{ f.duration }}</ng-container>
+      <button class="vs2-dx-quick" *ngFor="let f of aiFollowUps" [class.vs2-dx-quick-on]="isAiFollowUpAdded(f)" (click)="toggleAiFollowUp(f)">
+        <mat-icon>{{ isAiFollowUpAdded(f) ? 'check' : 'add' }}</mat-icon> {{ f.reason || f.duration }}<ng-container *ngIf="f.reason && f.duration && !f.reason.includes(f.duration)"> - {{ f.duration }}</ng-container>
       </button>
     </div>
   </div>

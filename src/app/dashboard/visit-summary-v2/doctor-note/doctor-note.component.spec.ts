@@ -175,4 +175,52 @@ describe('DoctorNoteComponent applyAiFollowUp', () => {
     expect(c.followUpDate).toBe('');
     expect(c.wantFollowUp).toBe(true);
   });
+
+  it('isAiFollowUpAdded: matches saved Yes reason, case and space insensitive', () => {
+    const { c } = build({ uuid: 'u1', yes: true });
+    c.followUpReason = ' review bp ';
+    c.canWrite = () => true;
+    expect(c.isAiFollowUpAdded({ required: true, duration: '5 days', reason: 'Review BP' })).toBe(true);
+    expect(c.isAiFollowUpAdded({ required: true, duration: '5 days', reason: 'Other' })).toBe(false);
+    expect(c.isAiFollowUpAdded({ required: true, duration: '5 days', reason: '' })).toBe(false);
+    expect(c.isAiFollowUpAdded({ required: true, duration: '5 days', reason: null as any })).toBe(false);
+    expect(c.isAiFollowUpAdded(null)).toBe(false);
+  });
+
+  it('isAiFollowUpAdded: false for saved No or nothing saved', () => {
+    const no = build({ uuid: 'u1', yes: false }).c;
+    no.followUpReason = 'r';
+    expect(no.isAiFollowUpAdded({ required: true, duration: '', reason: 'r' })).toBe(false);
+    const none = build(null).c;
+    none.followUpReason = 'r';
+    expect(none.isAiFollowUpAdded({ required: true, duration: '', reason: 'r' })).toBe(false);
+  });
+
+  it('toggleAiFollowUp: added suggestion deletes the saved follow-up', () => {
+    const { c, v2 } = build({ uuid: 'u1', yes: true });
+    c.followUpReason = 'r';
+    c.canWrite = () => true;
+    c.toggleAiFollowUp({ required: true, duration: '5 days', reason: 'r' });
+    expect(v2.deleteObs).toHaveBeenCalledWith('u1');
+    expect(c.followUpUuid).toBe('');
+    expect(c.wantFollowUp).toBeNull();
+  });
+
+  it('toggleAiFollowUp: no delete when prescription shared', () => {
+    const { c, v2 } = build({ uuid: 'u1', yes: true });
+    c.followUpReason = 'r';
+    c.canWrite = () => true;
+    c.prescriptionShared = true;
+    c.toggleAiFollowUp({ required: true, duration: '5 days', reason: 'r' });
+    expect(v2.deleteObs).not.toHaveBeenCalled();
+  });
+
+  it('toggleAiFollowUp: different saved Yes keeps the warning path', () => {
+    const { c, v2, core } = build({ uuid: 'u1', yes: true });
+    c.followUpReason = 'old';
+    c.canWrite = () => true;
+    c.toggleAiFollowUp({ required: true, duration: '5 days', reason: 'new' });
+    expect(v2.deleteObs).not.toHaveBeenCalled();
+    expect(core.showToast).toHaveBeenCalled();
+  });
 });

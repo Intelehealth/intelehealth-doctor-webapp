@@ -944,6 +944,22 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     };
   }
 
+  isAiFollowUpAdded(followUp: AiFollowUp): boolean {
+    if (!followUp || !this.followUpUuid || !this.savedFollowUpYes) { return false; }
+    const reason = typeof followUp.reason === 'string' ? followUp.reason.trim().toLowerCase() : '';
+    const saved = typeof this.followUpReason === 'string' ? this.followUpReason.trim().toLowerCase() : '';
+    return !!reason && reason === saved;
+  }
+
+  toggleAiFollowUp(followUp: AiFollowUp): void {
+    if (this.isAiFollowUpAdded(followUp)) {
+      if (this.isFollowUpBlocked || this.prescriptionShared || !this.canWrite()) { return; }
+      this.deleteFollowUp();
+      return;
+    }
+    this.applyAiFollowUp(followUp);
+  }
+
   applyAiFollowUp(followUp: AiFollowUp): void {
     if (!followUp || this.isFollowUpBlocked || this.prescriptionShared || !this.canWrite()) { return; }
     if (this.followUpUuid && this.savedFollowUpYes) {
