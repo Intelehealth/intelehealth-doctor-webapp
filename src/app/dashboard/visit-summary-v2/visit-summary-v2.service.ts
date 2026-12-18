@@ -1648,13 +1648,14 @@ export class VisitSummaryV2Service {
     if (!this.appConfigService.patient_diagnostics_section) { return []; }
     const vitalObs = this.getVitalObs(encounters);
     const config: VitalModel[] = [...(this.appConfigService.patient_diagnostics || [])];
-    // HbA1c and RBS drive the NCD flow, so they stand out.
+    // HbA1c and RBS drive the NCD flow, so they stand out on visits with NCD screening data.
+    const hasNcdData = !!this.appConfigService.ncd_section && encounters.some(isNcdScreeningEncounter);
     const isNcdTest = (d: VitalModel) => d.name === 'HbA1c' || d.key === 'random_blood_sugar';
     return config.map(d => ({
       label: d.name,
       value: this.getObsValue(d.uuid, d.key, vitalObs, config) || 'No information',
       bold: d.name === 'HbA1c',
-      highlight: !!this.appConfigService.ncd_section && isNcdTest(d)
+      highlight: hasNcdData && isNcdTest(d)
     }));
   }
 
