@@ -1,9 +1,9 @@
-name: NAS production
+name: Sakshama production
 
 on:
   push:
     branches:
-      - nas_production_master
+      - sakshma_production_master
   workflow_dispatch:
     inputs:
       arch:
@@ -17,26 +17,26 @@ on:
           - arm/v7
 
 concurrency:
-  group: webapp-deploy-nasprod
+  group: webapp-deploy-sakshamaprod
   cancel-in-progress: false
 
 jobs:
   build-and-deploy:
     name: build-and-deploy
-    if: github.ref == 'refs/heads/nas_production_master'
+    if: github.ref == 'refs/heads/sakshma_production_master'
     runs-on: ubuntu-latest
 
     env:
-      DEPLOY_HOST: ${{ secrets.NASPROD_HOST }}
+      DEPLOY_HOST: ${{ secrets.SAKSHAMA_HOST }}
       REMOTE_USER: ${{ secrets.REMOTE_USER }}
-      # Manual run uses the chosen input; push falls back to repo variable NASPROD_ARCH, then "auto"
-      TARGET_ARCH: ${{ inputs.arch || vars.NASPROD_ARCH || 'auto' }}
+      # Manual run uses the chosen input; push falls back to repo variable SAKSHAMA_ARCH, then "auto"
+      TARGET_ARCH: ${{ inputs.arch || vars.SAKSHAMA_ARCH || 'auto' }}
 
     steps:
       - name: Check deploy host secret
         run: |
           if [ -z "$DEPLOY_HOST" ]; then
-            echo "::error::NASPROD_HOST secret is empty or not set; aborting deploy"
+            echo "::error::SAKSHAMA_HOST secret is empty or not set; aborting deploy"
             exit 1
           fi
 
