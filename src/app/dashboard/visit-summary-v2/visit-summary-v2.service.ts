@@ -1213,6 +1213,37 @@ export class VisitSummaryV2Service {
     return phoneNo ? `https://wa.me/${phoneNo.replace(/[^\d]/g, '')}` : null;
   }
 
+  removeManualDiagnoses(visitUuid: string, names: any): Observable<any> {
+    if (!visitUuid) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'no visit uuid' });
+      return of(null);
+    }
+    if (!Array.isArray(names)) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'names not an array' });
+      return of(null);
+    }
+    const seen = new Set<string>();
+    const clean: string[] = [];
+    names.forEach(n => {
+      if (typeof n !== 'string') { return; }
+      const name = n.trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) { return; }
+      seen.add(key);
+      clean.push(name);
+    });
+    if (!clean.length) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'no valid names' });
+      return of(null);
+    }
+    return this.diagnosisService.removeManualDiagnosis(visitUuid, clean).pipe(
+      catchError((err: any) => {
+        console.warn('[ddx-manual-remove] failed', { visitUuid, status: err?.status });
+        return of(null);
+      })
+    );
+  }
+
   /**
   * Send the visit's diagnoses to /ddx/manual — same payload as the old Visit Summary's
   * sendDiagnosisToManualDDxAPI(): every AI diagnosis with its AI rank (plus the doctor's type/status

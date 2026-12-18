@@ -1,11 +1,11 @@
-name: staging
+name: testturn
 on:
   push:
     branches:
-      - production_master
+      - development_master
     paths-ignore:
       - '.github/workflows/**'           # don't deploy when only workflow files change...
-      - '!.github/workflows/staging.yml' # ...except this workflow itself (use your real filename)
+      - '!.github/workflows/testturn.yml' # ...except this workflow itself (use your real filename)
   workflow_dispatch:  # Allows manual trigger
 
 jobs:
@@ -15,11 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: staging
-            host_secret: STAGING_HOST
+          - name: testturn
+            host_secret: TESTTURN_HOST
             # Docker network shared with the OpenMRS / ida6 containers on this host.
             # Confirm on the server with: docker network ls
-            docker_network: openmrs-staging_default
+            docker_network: openmrs-testturn_default
 
     name: build-and-deploy (${{ matrix.name }})
     env:
@@ -27,8 +27,8 @@ jobs:
       # deploy folder can never block the upload again.
       REMOTE_IMAGE: /tmp/webapp_image-${{ github.run_id }}-${{ matrix.name }}.tar.gz
       TARGET_HOST: ${{ secrets[matrix.host_secret] }}
-      DEPLOY_DIR: /home/ubuntu/deploy/ida6/webapp   # matches ~/deploy/ida6/webapp/.env on the server
-      CONTAINER_NAME: ida6-webapp-container
+      DEPLOY_DIR: /home/ubuntu/deploy/webapp   # matches ~/deploy/ida6/webapp/.env on the server
+      CONTAINER_NAME: webapp-container
       DOCKER_NETWORK: ${{ matrix.docker_network }}
 
     steps:

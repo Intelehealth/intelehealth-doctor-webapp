@@ -128,7 +128,7 @@ const environmentFileContent = `
     kaleyraApiKey: '${process.env.KALEYRA_API_KEY}',
     doctorPhoneNumber: '${process.env.DOCTOR_PHONE_NUMBER}',
     isTurnServer: ${process.env.IS_TURN_SERVER},
-  };
+    appointmentPopupEnabled: ${process.env.APPOINTMENT_POPUP_ENABLED === 'true'},  };
 `;
 
 writeFileUsingFS(targetPath, environmentFileContent); // appending data into the target file

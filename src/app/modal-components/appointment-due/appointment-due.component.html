@@ -1,0 +1,32 @@
+<div class="intel-con-modal appt-due" data-test-id="appointmentDueModal">
+  <div class="modal-con">
+    <h6 class="mt-2 text-center" data-test-id="lblAppointmentDueTitle">
+      {{ 'You have video consultation appointment now' | translate }}
+    </h6>
+    <p *ngIf="data?.patientName" class="mt-2 text-center" data-test-id="lblAppointmentDuePatient">
+      {{ data.patientName }}
+    </p>
+    <p *ngIf="data?.slotTime" class="mt-1 text-center appt-due__time" data-test-id="lblAppointmentDueTime">
+      {{ 'Appointment time' | translate }}: {{ data.slotTime }}
+    </p>
+  </div>
+
+  <div class="modal-action-btn-con">
+    <button
+      class="modal-btn white-btn mr-3"
+      type="button"
+      (click)="close('cancel')"
+      data-test-id="btnCancelAppointmentDue"
+    >
+      {{ 'Cancel' | translate }}
+    </button>
+    <button
+      class="modal-btn blue-btn"
+      type="button"
+      (click)="close('start')"
+      data-test-id="btnStartConsultation"
+    >
+      {{ 'Start Consultation' | translate }}
+    </button>
+  </div>
+</div>
