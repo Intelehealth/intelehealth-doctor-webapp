@@ -439,6 +439,11 @@
       not account for all relevant factors. Please use your own judgement before acting.
     </div>
 
+    <div class="vs2-ai-panel vs2-ai-empty" *ngIf="!aiMedicationSuggestions.length">
+      <span class="vs2-ai-empty-title">No AI-suggested medication</span>
+      <span class="vs2-ai-empty-sub">The AI did not suggest any medication for this diagnosis.</span>
+    </div>
+
     <div class="vs2-dx-chip-row">
       <span class="vs2-dx-chip" *ngFor="let s of aiMedicationSuggestions"
         [ngClass]="'vs2-dx-' + s.likelihood.toLowerCase()" [class.vs2-dx-selected]="isMedicineSelected(s.name)"

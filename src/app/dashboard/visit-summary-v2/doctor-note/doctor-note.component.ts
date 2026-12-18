@@ -429,7 +429,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
         this.savedFollowUpYes = draft.followUp.wantFollowUp;
         this.followUpTimeSlots = this.v2Service.getFollowUpTimeSlots(this.followUpDate);
       }
-      if (this.addedDiagnoses.length && !this.addedMedicines.length) {
+      if (this.addedDiagnoses.length && !(this.visitCompleted && this.addedMedicines.length)) {
         this.loadAiTreatment();
       }
       this.draftLoaded = true;
