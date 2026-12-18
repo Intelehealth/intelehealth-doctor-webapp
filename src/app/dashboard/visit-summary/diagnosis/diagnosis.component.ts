@@ -41,6 +41,7 @@ import { insightEvents } from 'src/config/insight-events';
 import { ReportAiIssueDialogData } from 'src/app/modal-components/report-ai-issue/report-ai-issue.component';
 import { CoreService } from 'src/app/services/core/core.service';
 import { AiIssueReportService, toMedicationPanelSuggestion } from 'src/app/services/ai-issue-report.service';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 export const PICK_FORMATS = {
   parse: { dateInput: { month: 'short', year: 'numeric', day: 'numeric' } },
@@ -1611,21 +1612,21 @@ export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
           let followUpDate: string, followUpTime: any, followUpReason: any, wantFollowUp: string = 'No', followUpType: any;
           if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-            const result = obs.value.split(',').filter(Boolean);
-            const remark = result.find((v: string) => v.includes('Remark:'))?.split('Remark:')?.[1]?.trim();
-            followUpDate = moment(result[0]).format('YYYY-MM-DD');
+            const parsed = parseFollowUpValue(obs.value);
+            const remark = parsed.reason;
+            followUpDate = moment(parsed.date).format('YYYY-MM-DD');
             followUpReason = remark ? remark : null;
             wantFollowUp = 'Yes';
 
             // Only try to get Time if the feature is enabled
             if (this.isFeatureAvailable('followUpTime')) {
-              const time = result.find((v: string) => v.includes('Time:'))?.split('Time:')?.[1]?.trim();
+              const time = parsed.time;
               followUpTime = time ? time : null;
             }
           }
           // Only try to get Type if the feature is enabled and a follow-up was actually requested
           if (this.isFeatureAvailable('followUpType') && wantFollowUp === 'Yes') {
-            const type = obs.value.includes('Type:') ? obs.value.split('Type:')?.[1]?.trim() : null;
+            const type = parseFollowUpValue(obs.value).type || null;
             followUpType = type && type !== 'null' ? type : (this.isTurnServer ? 'Telemedicine' : null);
           }
           this.followUpDatetime = obs.value;

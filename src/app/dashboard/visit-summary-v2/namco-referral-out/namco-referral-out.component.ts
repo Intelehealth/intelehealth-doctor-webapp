@@ -4,6 +4,9 @@ import { CoreService } from 'src/app/services/core/core.service';
 import { DraftReferral, VisitSummaryV2Service } from '../visit-summary-v2.service';
 import { DEFAULT_REFERRAL_PRIORITY, FACILITY_OPTIONS, REFERRAL_PRIORITIES } from '../doctor-note/doctor-note.constants';
 import {
+  matchAiFacility,
+  matchAiOption,
+  readableAiFacility,
   REFERRAL_CONSENT_NO, REFERRAL_CONSENT_OPTIONS, REFERRAL_CONSENT_YES, REFERRAL_DECISIONS,
   REFERRAL_DECISION_NAMCO, REFERRAL_DECISION_PHC,
   isNamcoFacility, isNamcoReferralTarget, isNamcoSpeciality
@@ -30,6 +33,10 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
   @Input() prescriptionShared = false;
   /** A NAMCO referral was saved (follow-up doesn't apply to it). */
   @Output() namcoSelected = new EventEmitter<void>();
+  @Input() aiReferrals: { speciality: string; facility: string; priority: string; reason: string }[] = [];
+  @Input() showAiReferral = false;
+  @Output() reportAiReferral = new EventEmitter<void>();
+  @Output() decisionChange = new EventEmitter<{ decision: string | null; consent: string | null }>();
 
   readonly referralDecisions = REFERRAL_DECISIONS;
   readonly consentOptions = REFERRAL_CONSENT_OPTIONS;
@@ -41,6 +48,7 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
   consent: string | null = null;
   private consentUuid = '';
   savingConsent = false;
+  private consentLoaded = false;
 
   specialityOptions: string[] = [];
   filteredSpecialityOptions: string[] = [];
@@ -72,8 +80,82 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if ((changes['visitUuid'] || changes['patientUuid'] || changes['visitNoteUuid']) && this.patientUuid && this.visitUuid) {
+      this.consentLoaded = false;
       this.loadConsent();
     }
+  }
+
+  private emitDecision(): void {
+    this.decisionChange.emit({ decision: this.decision, consent: this.consent });
+  }
+
+  get showAiReferralChips(): boolean {
+    if (!this.showAiReferral || !Array.isArray(this.aiReferrals) || !this.aiReferrals.length) { return false; }
+    if (this.visitReferred || this.prescriptionShared) { return false; }
+    return this.decision === REFERRAL_DECISION_PHC ? true : !this.locked;
+  }
+
+  private resolveAiReferral(referral: { speciality: string; facility: string; priority: string; reason: string }): { speciality: string | null; facility: string | null; reason: string; raw: boolean } {
+    const rawSpeciality = typeof referral?.speciality === 'string' && referral.speciality.trim() ? referral.speciality.trim() : null;
+    const matchedSpeciality = matchAiOption(this.filteredSpecialityOptions, referral?.speciality);
+    const matchedFacility = matchAiFacility(this.filteredFacilityOptions, referral?.facility);
+    let speciality = matchedSpeciality || rawSpeciality;
+    let facility = matchedFacility || readableAiFacility(referral?.facility);
+    const raw = !!((speciality && speciality !== matchedSpeciality) || (facility && facility !== matchedFacility));
+    if (isNamcoSpeciality(speciality)) { speciality = null; }
+    if (isNamcoFacility(facility)) { facility = null; }
+    return { speciality, facility, reason: typeof referral?.reason === 'string' ? referral.reason : '', raw };
+  }
+
+  private addedReferralIndex(referral: { speciality: string; facility: string; priority: string; reason: string }): number {
+    const speciality = this.resolveAiReferral(referral).speciality;
+    if (!speciality || !Array.isArray(this.referrals)) { return -1; }
+    const key = speciality.trim().toLowerCase();
+    return this.referrals.findIndex(r => typeof r?.speciality === 'string' && r.speciality.trim().toLowerCase() === key);
+  }
+
+  isAiReferralAdded(referral: { speciality: string; facility: string; priority: string; reason: string }): boolean {
+    return this.addedReferralIndex(referral) >= 0;
+  }
+
+  toggleAiReferral(referral: { speciality: string; facility: string; priority: string; reason: string }): void {
+    if (!referral) { return; }
+    const index = this.addedReferralIndex(referral);
+    if (index >= 0) {
+      this.delete(index);
+      return;
+    }
+    this.applyAiReferral(referral);
+  }
+
+  applyAiReferral(referral: { speciality: string; facility: string; priority: string; reason: string }): void {
+    if (!referral) { return; }
+    if (this.decision !== REFERRAL_DECISION_PHC) {
+      if (this.locked || !this.canWrite()) {
+        this.coreService.showToast('warning', 'Remove the added referral to change the referral decision.', 'Referral Decision Locked', 'warning-ai-referral-locked-toast');
+        return;
+      }
+      this.onDecisionChange(REFERRAL_DECISION_PHC);
+    }
+    if (this.decision !== REFERRAL_DECISION_PHC) { return; }
+    this.refreshOptions();
+    const resolved = this.resolveAiReferral(referral);
+    if (resolved.raw) {
+      console.warn('AI referral used raw API value, no matching option', { visitUuid: this.visitUuid });
+    }
+    this.newReferral = {
+      speciality: resolved.speciality,
+      facility: resolved.facility,
+      priority: DEFAULT_REFERRAL_PRIORITY,
+      reason: resolved.reason
+    };
+    this.refreshOptions();
+    if (!resolved.speciality) {
+      console.warn('AI referral speciality missing or Namco', { visitUuid: this.visitUuid });
+      this.coreService.showToast('warning', 'Please select the referral specialization for this suggestion.', 'Select Specialization', 'warning-ai-referral-speciality-toast');
+      return;
+    }
+    this.save();
   }
 
   private loadConsent(): void {
@@ -81,7 +163,9 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
       this.decision = consent?.decision || null;
       this.consent = consent?.consent || null;
       this.consentUuid = consent?.uuid || '';
+      this.consentLoaded = true;
       this.refreshOptions();
+      this.emitDecision();
     });
   }
 
@@ -145,6 +229,7 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
     this.decision = decision;
     this.consent = null;
     this.cancel();
+    this.emitDecision();
     // "Refer to Namco" is saved together with the patient's consent, once Yes/No is picked.
     if (decision !== REFERRAL_DECISION_NAMCO) { this.saveConsent(); }
   }
@@ -153,6 +238,7 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
     if (this.locked || !this.canWrite() || consent === this.consent) { return; }
     this.consent = consent;
     this.cancel();
+    this.emitDecision();
     this.saveConsent();
   }
 
