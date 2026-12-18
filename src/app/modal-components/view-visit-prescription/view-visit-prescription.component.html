@@ -324,7 +324,7 @@
                   <!-- Vitals -->
                     <div class="data-section-content" *ngSwitchCase="pvsConstant['vitals'].key">
                       <ul class="items-list">
-                        <li *ngFor="let v of vitals;">
+                        <li *ngFor="let v of shownVitals;">
                           <div class="list-item">
                             <label>{{getLanguageValue(v) | translate}}</label>
                             <div class="list-item-content" [class.text-muted]="!getObsValue(v.uuid, v.key)">
@@ -333,8 +333,35 @@
                           </div>
                         </li>
                       </ul>
+                      <!-- NCD: BP Reading 1..3 + Final Reading -->
+                      <ng-container *ngIf="bpReadings.length">
+                        <h6 class="bp-readings-title">{{'Blood Pressure' | translate}}</h6>
+                        <ul class="items-list bp-readings-list">
+                          <li *ngFor="let r of bpReadings;" class="ncd-highlight">
+                            <div class="list-item">
+                              <label>{{r.label | translate}}</label>
+                              <div class="list-item-content bp-reading-value">{{r.value}}</div>
+                            </div>
+                          </li>
+                        </ul>
+                      </ng-container>
                     </div>
                   <!-- END Vitals -->
+
+                  <!-- Diagnostics (results saved on the Vitals encounter) -->
+                    <div class="data-section-content" *ngSwitchCase="pvsConstant['diagnostics'].key">
+                      <ul class="items-list">
+                        <li *ngFor="let d of diagnosticTests;" [class.ncd-highlight]="isNcdHighlight(d)">
+                          <div class="list-item">
+                            <label [style.font-weight]="isNcdBold(d) ? 'bold' : null">{{getLanguageValue(d) | translate}}</label>
+                            <div class="list-item-content" [class.text-muted]="!getObsValue(d.uuid, d.key, diagnosticTests)" [style.font-weight]="isNcdBold(d) ? 'bold' : null">
+                              {{(getObsValue(d.uuid, d.key, diagnosticTests))?getObsValue(d.uuid, d.key, diagnosticTests):'No information' | translate}}
+                            </div>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  <!-- END Diagnostics -->
                       
                   <!-- Checkup Reasons -->
                   <ng-container *ngSwitchCase="pvsConstant['check_up_reason'].key">

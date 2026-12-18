@@ -46,6 +46,11 @@
         .chip-item-blue {
           background: #EFE8FF;
         }
+
+        // Longer label (WebRTC Consultation & Nudge History Report): wider chip so it fits in two lines.
+        .chip-item.chip-item-wide {
+          width: 360px;
+        }
   
         .chip-item-gray {
           background: #EFE8FF;

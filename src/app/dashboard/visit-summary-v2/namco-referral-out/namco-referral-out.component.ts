@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import { finalize } from 'rxjs/operators';
 import { CoreService } from 'src/app/services/core/core.service';
 import { DraftReferral, VisitSummaryV2Service } from '../visit-summary-v2.service';
@@ -28,6 +28,8 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
   @Input() referrals: DraftReferral[] = [];
   @Input() visitReferred = false;
   @Input() prescriptionShared = false;
+  /** A NAMCO referral was saved (follow-up doesn't apply to it). */
+  @Output() namcoSelected = new EventEmitter<void>();
 
   readonly referralDecisions = REFERRAL_DECISIONS;
   readonly consentOptions = REFERRAL_CONSENT_OPTIONS;
@@ -184,6 +186,7 @@ export class NamcoReferralOutComponent implements OnInit, OnChanges {
     this.v2Service.saveReferral(this.patientUuid, this.visitNoteUuid, ref).subscribe(res => {
       this.referrals.push({ ...ref, uuid: res?.uuid || '' });
       this.cancel();
+      if (isNamcoReferralTarget(ref.speciality, ref.facility)) { this.namcoSelected.emit(); }
     });
   }
 

@@ -203,6 +203,12 @@ export class MobilabService {
     return this.labProfiles$;
   }
 
+  /** Booking's assigned_to: the (only) Mobilab user; null (= whole clinic) if none or the call fails. */
+  private getAssignee(): Observable<number | null> {
+    return this.http.get<MobilabPage<{ id: number }>>(`${this.baseURL}/v1/users`, { context: new HttpContext().set(SKIP_ERROR_INTERCEPTOR, true) })
+      .pipe(map(res => res?.data?.[0]?.id ?? null), catchError(() => of(null)));
+  }
+
   /**
   * Test dropdown options: each test listed under its profile heading ("Lipid Profile", ...), in the
   * profiles' order; tests in no profile and the urine panel come last without a heading.
@@ -275,10 +281,9 @@ export class MobilabService {
       const openmrs = environment.baseURL;
       const patient$ = this.http.get<any>(`${openmrs}/patient/${patientUuid}?v=custom:(uuid,person:(display,gender,birthdate,attributes:(value,attributeType:(display))))`);
       const visit$ = this.http.get<any>(`${openmrs}/visit/${visitUuid}?v=custom:(encounters:(encounterType:(display),obs:(value,comment,concept:(uuid))))`);
-      return forkJoin({ patient: patient$, visit: visit$, catalog: this.getLabTests() }).pipe(
-        switchMap(({ patient, visit, catalog }) => {
-          const payload = this.buildPayload(bookingId, patient, visit, catalog, testNames);
-          console.log('[Mobilab] POST /v1/bookings', payload);
+      return forkJoin({ patient: patient$, visit: visit$, catalog: this.getLabTests(), assignedTo: this.getAssignee() }).pipe(
+        switchMap(({ patient, visit, catalog, assignedTo }) => {
+          const payload = this.buildPayload(bookingId, patient, visit, catalog, testNames, assignedTo);
           return this.http.post(`${this.baseURL}/v1/bookings`, payload, { context: new HttpContext().set(SKIP_ERROR_INTERCEPTOR, true) });
         }),
         tap(res => console.log('[Mobilab] booking created:', bookingId, res)),
@@ -316,7 +321,7 @@ export class MobilabService {
   }
 
   /** Mobilab booking payload; throws with a doctor-readable message when required data is missing. */
-  private buildPayload(bookingId: string, patient: any, visit: any, catalog: MobilabLabTest[], testNames: string[]): any {
+  private buildPayload(bookingId: string, patient: any, visit: any, catalog: MobilabLabTest[], testNames: string[], assignedTo: number): any {
     const person = patient?.person || {};
     const byName = new Map(catalog.map(t => [t.name.toLowerCase(), t]));
     const missing = testNames.filter(n => !byName.get(n.toLowerCase()));
@@ -344,6 +349,7 @@ export class MobilabService {
       dob,
       gender,
       selected_tests: { test_codes: testCodes },
+      assigned_to: assignedTo,
       ...this.vitals(visit)
     };
   }

@@ -314,3 +314,5 @@ export const visitAttributeTypes = {
 //   doctorProviderId: '73bbb069-9781-4afc-a9d1-54b6b2270e03',
 //   llmRegeneration: 'de08edc3-bbcc-46cb-a3df-4b4ff17af0d0'
 // }
+/** NCD highlight colour (BP readings, HbA1c, RBS), the same as Visit Summary V2. */
+export const NCD_HIGHLIGHT = '#f3f1ff';

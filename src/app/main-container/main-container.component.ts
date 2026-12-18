@@ -25,6 +25,7 @@ import { languages, doctorDetails, notifications } from 'src/config/constant';
 import { ApiResponseModel, BreadcrumbModel, PatientModel, PatientVisitSummaryConfigModel, ProviderAttributeModel, ProviderModel, SerachPatientApiResponseModel, UserModel } from '../model/model';
 import { AppConfigService } from '../services/app-config.service';
 import { HelpTourService } from '../services/help-tour.service';
+import { AppointmentDueWatcherService } from '../services/appointment-due-watcher.service';
 
 @Component({
   selector: 'app-main-container',
@@ -86,7 +87,8 @@ export class MainContainerComponent implements OnInit, AfterContentChecked, OnDe
     private translateService: TranslateService,
     private profileService: ProfileService,
     private appConfigService: AppConfigService,
-    public tourSvc: HelpTourService
+    public tourSvc: HelpTourService,
+    private appointmentDueWatcher: AppointmentDueWatcherService
   ) {
     this.searchForm = new FormGroup({
       keyword: new FormControl('', Validators.required)
@@ -166,6 +168,9 @@ export class MainContainerComponent implements OnInit, AfterContentChecked, OnDe
       this.interval3 = setInterval(() => {
         this.socketService.emitEvent(notifications.GET_DOCTOR_ADMIN_UNREAD_COUNT, this.user?.uuid);
       }, 30000);
+
+      // "Video consultation appointment now" popup on every page (APPOINTMENT_POPUP_ENABLED).
+      this.appointmentDueWatcher.start();
     }
 
     if (this.appConfigService?.webrtc_section && this.appConfigService?.webrtc?.chat) {
@@ -522,6 +527,7 @@ export class MainContainerComponent implements OnInit, AfterContentChecked, OnDe
   }
 
   ngOnDestroy(): void {
+    this.appointmentDueWatcher.stop();
     this.subscription?.unsubscribe();
     this.subscription1?.unsubscribe();
     this.subscription2?.unsubscribe();
