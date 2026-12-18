@@ -59,6 +59,7 @@ import { PlatformFieldsSelectonComponent } from './platform-fields-selecton/plat
 import { PrescriptionNotesEditComponent } from './prescription-notes-edit/prescription-notes-edit.component';
 import { ReportAiIssueComponent } from './report-ai-issue/report-ai-issue.component';
 import { DdxTtxOverrideReasonComponent } from './ddx-ttx-override-reason/ddx-ttx-override-reason.component';
+import { AppointmentDueComponent } from './appointment-due/appointment-due.component';
 
 @NgModule({
     declarations: [
@@ -103,7 +104,8 @@ import { DdxTtxOverrideReasonComponent } from './ddx-ttx-override-reason/ddx-ttx
         PlatformFieldsSelectonComponent,
         PrescriptionNotesEditComponent,
         ReportAiIssueComponent,
-        DdxTtxOverrideReasonComponent
+        DdxTtxOverrideReasonComponent,
+        AppointmentDueComponent
     ],
     imports: [
         CommonModule,
