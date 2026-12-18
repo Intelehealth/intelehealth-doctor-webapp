@@ -32,6 +32,7 @@ import {
   DEFAULT_MEDICINE_DURATION_UNIT, DURATION_UNIT_IN_DAYS
 } from './doctor-note/doctor-note.constants';
 import { isNcdScreeningEncounter, NcdScreening, ncdPhotoObsUuids, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 export interface DraftDiagnosis { name: string; type: string; status: string; code: string; uuid: string; }
 export interface DiagnosisOption { name: string; code: string; }
@@ -746,12 +747,12 @@ export class VisitSummaryV2Service {
 
   private followUpForPrescription(value: string): { suggested: string; date: string; time: string; reason: string } {
     if (this.isNoFollowUp(value)) { return { suggested: 'No', date: '', time: '', reason: '' }; }
-    const parts = value.split(',').filter(Boolean);
+    const parsed = parseFollowUpValue(value);
     return {
       suggested: 'Yes',
-      date: this.formatDate(parts[0]),
-      time: parts.find((p: string) => p.includes('Time:'))?.split('Time:')?.[1]?.trim() || '',
-      reason: parts.find((p: string) => p.includes('Remark:'))?.split('Remark:')?.[1]?.trim() || ''
+      date: this.formatDate(parsed.date),
+      time: parsed.time,
+      reason: parsed.reason
     };
   }
 
@@ -961,11 +962,11 @@ export class VisitSummaryV2Service {
       }
       let date = '', time = '', reason = '', type = '';
       if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-        const parts = obs.value.split(',').filter(Boolean);
-        date = this.toDateInput(parts[0]);
-        reason = parts.find((p: string) => p.includes('Remark:'))?.split('Remark:')?.[1]?.trim() || '';
-        time = parts.find((p: string) => p.includes('Time:'))?.split('Time:')?.[1]?.trim() || '';
-        type = parts.find((p: string) => p.includes('Type:'))?.split('Type:')?.[1]?.trim() || '';
+        const parsed = parseFollowUpValue(obs.value);
+        date = this.toDateInput(parsed.date);
+        reason = parsed.reason;
+        time = parsed.time;
+        type = parsed.type;
         if (type === 'null') { type = ''; }
         if (reason === 'null') { reason = ''; }
       } else {

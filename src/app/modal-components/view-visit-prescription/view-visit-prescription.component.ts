@@ -20,6 +20,7 @@ import { checkIsEnabled, placeAfter, VISIT_SECTIONS } from 'src/app/utils/visit-
 import { buildBpReadings, BpReading, isBpVital } from 'src/app/utils/bp-readings';
 import diagnostics from '../../core/data/diagnostics';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 
 @Component({
@@ -558,16 +559,16 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
           let followUpDate: string, followUpTime: any, followUpReason: any, wantFollowUp: string = 'No', followUpType: string;
           if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-            const result = obs.value.split(',').filter(Boolean);
-            const time = result.find((v: string) => v.includes('Time:'))?.split('Time:')?.[1]?.trim();
-            const remark = result.find((v: string) => v.includes('Remark:'))?.split('Remark:')?.[1]?.trim();
-            followUpDate = moment(result[0]).format('YYYY-MM-DD');
+            const parsed = parseFollowUpValue(obs.value);
+            const time = parsed.time;
+            const remark = parsed.reason;
+            followUpDate = moment(parsed.date).format('YYYY-MM-DD');
             followUpTime = time ? time : null;
             followUpReason = remark ? remark : null;
             wantFollowUp = 'Yes';
           }
           // Type: fragment can also be present on a 'No' follow-up obs, so parse it independent of wantFollowUp
-          const type = obs.value.includes('Type:') ? obs.value.split('Type:')?.[1]?.trim() : null;
+          const type = parseFollowUpValue(obs.value).type || null;
           followUpType = type && type !== 'null' ? type : (environment.isTurnServer ? 'Telemedicine' : null);
           this.followUp = {
             present: true,

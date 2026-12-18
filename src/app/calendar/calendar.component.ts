@@ -16,6 +16,7 @@ import { doctorDetails, languages, visitTypes } from 'src/config/constant';
 import { ApiResponseModel, AppointmentDetailResponseModel, AppointmentModel, CustomEncounterModel, EncounterModel, FollowUpModel, HwModel, ProviderAttributeModel, ProviderModel, RescheduleAppointmentModalResponseModel, ScheduleModel, ScheduleSlotModel, UserModel } from '../model/model';
 import { MindmapService } from '../services/mindmap.service';
 import { AppConfigService } from '../services/app-config.service';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 @Component({
   selector: 'app-calendar',
@@ -156,9 +157,9 @@ export class CalendarComponent implements OnInit {
           let followUpVisits = res;
           followUpVisits.forEach((folloUp: FollowUpModel) => {
             this.visitService.fetchVisitDetails(folloUp.visit_id).subscribe((visit)=> {
-              const result = folloUp.followup_text.split(',').filter(Boolean);
-              const time = result.find((v: string) => v.includes('Time:'))?.split('Time:')?.[1]?.trim();
-              let followUpDate = moment(result[0]).format('YYYY-MM-DD');
+              const parsed = parseFollowUpValue(folloUp.followup_text);
+              const time = parsed.time;
+              let followUpDate = moment(parsed.date).format('YYYY-MM-DD');
               let followUpTime = time ? time : null;
               let start = (followUpTime) ? moment(followUpDate + ' ' + followUpTime, 'YYYY-MM-DD hh:mm a').toDate() : setHours(setMinutes(new Date(followUpDate), 0), 9);
               let end = (followUpTime) ? moment(followUpDate + ' ' + followUpTime, 'YYYY-MM-DD hh:mm a').add(30, 'minutes').toDate() : setHours(setMinutes(new Date(followUpDate), 30), 9);
