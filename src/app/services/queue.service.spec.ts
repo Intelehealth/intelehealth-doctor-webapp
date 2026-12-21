@@ -194,6 +194,75 @@ describe('QueueService', () => {
     });
   });
 
+  describe('call status', () => {
+    const run = (source: any): boolean => {
+      let result: boolean;
+      source.subscribe((r: boolean) => result = r);
+      return result;
+    };
+    const lookupReturns = (status: string) =>
+      http.get.and.returnValue(of({ success: true, data: { queueEntryId: 7, visitUuid: 'visit-1', status, position: null, assignedDoctorUuid: 'doc-1' } }));
+
+    it('does not call the queue when QMS is disabled', () => {
+      appConfig.qms_section = false;
+
+      expect(run(service.markCallConnecting('visit-1'))).toBeFalse();
+      expect(run(service.markCallConnected('visit-1'))).toBeFalse();
+      expect(run(service.markCallDisconnected('visit-1'))).toBeFalse();
+      expect(http.get).not.toHaveBeenCalled();
+      expect(http.post).not.toHaveBeenCalled();
+    });
+
+    it('marks an assigned entry as connecting', () => {
+      lookupReturns('ASSIGNED');
+      http.post.and.returnValue(of({ success: true, data: {} }));
+
+      expect(run(service.markCallConnecting('visit-1'))).toBeTrue();
+      const [url, , options] = http.post.calls.mostRecent().args;
+      expect(url).toContain('/queue/7/connecting');
+      expect(options.context.get(SKIP_ERROR_INTERCEPTOR)).toBeTrue();
+    });
+
+    it('does not mark connecting when the entry is not assigned', () => {
+      lookupReturns('CALL_COMPLETED');
+
+      expect(run(service.markCallConnecting('visit-1'))).toBeFalse();
+      expect(http.post).not.toHaveBeenCalled();
+    });
+
+    it('does not mark connecting when the visit is not in the queue', () => {
+      http.get.and.returnValue(throwError(new HttpErrorResponse({ status: 404 })));
+
+      expect(run(service.markCallConnecting('visit-1'))).toBeFalse();
+      expect(http.post).not.toHaveBeenCalled();
+    });
+
+    it('marks the call connected for the visit', () => {
+      http.post.and.returnValue(of({ success: true, data: {} }));
+
+      expect(run(service.markCallConnected('visit-1'))).toBeTrue();
+      const [url, body] = http.post.calls.mostRecent().args;
+      expect(url).toContain('/queue/visit/visit-1/call-connected');
+      expect(body).toEqual({});
+    });
+
+    it('marks the call disconnected for the visit with the reason', () => {
+      http.post.and.returnValue(of({ success: true, data: {} }));
+
+      expect(run(service.markCallDisconnected('visit-1', 'CALL_ENDED'))).toBeTrue();
+      const [url, body] = http.post.calls.mostRecent().args;
+      expect(url).toContain('/queue/visit/visit-1/call-disconnected');
+      expect(body).toEqual({ reason: 'CALL_ENDED' });
+    });
+
+    it('swallows errors so the call is never affected by the queue', () => {
+      http.post.and.returnValue(throwError(new HttpErrorResponse({ status: 500 })));
+
+      expect(run(service.markCallConnected('visit-1'))).toBeFalse();
+      expect(run(service.markCallDisconnected('visit-1'))).toBeFalse();
+    });
+  });
+
   describe('updateDoctorStatus', () => {
     it('sends the status and speciality', () => {
       service.updateDoctorStatus('doc-1', 'online', 'General Physician');

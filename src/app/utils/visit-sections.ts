@@ -41,6 +41,15 @@ export const VISIT_SECTIONS = {
     }
 }
 
+/** Move the section with `key` to just after the section with `afterKey` (no change if either is missing). */
+export const placeAfter = <T extends { key: string }>(sections: T[] = [], key: string, afterKey: string): T[] => {
+    const moving = sections.find(s => s.key === key);
+    if (!moving || !sections.some(s => s.key === afterKey)) { return sections; }
+    const rest = sections.filter(s => s !== moving);
+    const at = rest.findIndex(s => s.key === afterKey) + 1;
+    return [...rest.slice(0, at), moving, ...rest.slice(at)];
+};
+
 export const checkIsEnabled = (
     key: string,
     is_enabled = false,

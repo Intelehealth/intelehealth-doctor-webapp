@@ -14,6 +14,7 @@ import { WebrtcService } from "./webrtc.service";
 import { ToastrService } from "ngx-toastr";
 import { doctorDetails } from "src/config/constant";
 import { CoreService } from "./core/core.service";
+import { AppointmentDueWatcherService } from "./appointment-due-watcher.service";
 import { SocketUserModel } from "../model/model";
 import { notifications } from 'src/config/constant';
 
@@ -45,7 +46,8 @@ export class SocketService {
     private visitSvc: VisitService,
     private webrtcSvc: WebrtcService,
     private cs: CoreService,
-    private toastr: ToastrService
+    private toastr: ToastrService,
+    private appointmentDueWatcher: AppointmentDueWatcherService
   ) {
     this.adminUnreadSubject = new BehaviorSubject<any>(0);
     this.adminUnread = this.adminUnreadSubject.asObservable();
@@ -117,6 +119,12 @@ export class SocketService {
           this.openVcOverlay(data);
         }
       }
+    });   
+
+    // The portal can also send this reminder (its own APPOINTMENT_POPUP_ENABLED); the watcher
+    // keeps it from showing twice when its own check already shows it.
+    this.onEvent("appointment_due").subscribe((data) => {
+      this.appointmentDueWatcher.remind(data);
     });
 
     this.onEvent("updateMessage").subscribe((data) => {

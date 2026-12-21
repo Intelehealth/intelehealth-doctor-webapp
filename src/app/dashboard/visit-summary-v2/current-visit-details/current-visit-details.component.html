@@ -39,6 +39,7 @@
     </div>
 
     <h4 class="vs2-subhead vs2-subhead-strong">Associated symptoms</h4>
+    <div class="vs2-symptom-label" *ngIf="!associatedSymptoms?.length">Not informed</div>
     <div class="vs2-symptom-group" *ngFor="let grp of associatedSymptoms">
       <div class="vs2-symptom-label">{{ grp.label }}:</div>
       <p class="vs2-symptom-text">{{ grp.text }}</p>

@@ -2646,9 +2646,11 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     // this.checkChanges(this.updatedObsData);
 
     const refer_reason = this.addReferralForm.value.reason ? this.addReferralForm.value.reason : '';
+    const isNamcoReferral = this.appConfigService?.namco_referral_section && this.isNamcoReferralTarget(this.addReferralForm.value.speciality, this.addReferralForm.value.facility);
     this.referrals.push({ speciality: this.addReferralForm.value.speciality, facility: this.addReferralForm.value.facility, priority: this.addReferralForm.value.priority_refer, reason: refer_reason });
     this.addReferralForm.reset();
     this.addReferralForm.controls.priority_refer.setValue('Elective');
+    if (isNamcoReferral) { this.removeFollowUpForNamcoReferral(); }
     // this.encounterService.postObs({
     //   concept: conceptIds.conceptReferral,
     //   person: this.visit.patient.uuid,
@@ -2658,6 +2660,21 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     // }).subscribe((response: ObsModel) => {
 
     // });
+  }
+
+  /**
+  * A NAMCO referral was added: follow-up doesn't apply to it, so remove a "Yes" follow-up and say why.
+  * @returns {void}
+  */
+  removeFollowUpForNamcoReferral(): void {
+    const want = this.followUpForm.value.wantFollowUp;
+    if (want !== 'Yes' && want !== 'Да') { return; }
+    if (this.followUpForm.value.uuid) {
+      this.deleteFollowUp();
+    } else {
+      this.followUpForm.patchValue({ wantFollowUp: '', followUpDate: null, followUpReason: null, followUpType: environment.isTurnServer ? 'Telemedicine' : null });
+    }
+    this.coreService.showToast('warning', 'Follow-up is not applicable for a Namco referral, so it has been removed.', 'Follow-up Removed', 'warning-follow-up-removed-toast');
   }
 
   /**
@@ -3035,7 +3052,7 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
           const namcoReferral = this.getConfirmedNamcoReferral();
           // Mobilab tests not booked yet: shown in the Share dialog, booked on its Confirm (one Confirm, like the NAMCO referral)
           const mobilabBooking = this.mobilabTestEnabled ? this.mobilabService.pendingBooking(this.tests) : null;
-          // ABDM: let the doctor pick HI types first. Popup opens only if abha_section is on and the patient has
+          // ABDM: let the doctor pick HI types first. Popup opens only if ABDM M2 is on (abha_section + abdmM2 feature) and the patient has
           // ABHA number + ABHA address; otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
           let abdmHiTypes: string[] = [];
           this.abdmService.selectHiTypes(this.getAbdmCareContextData(), !!this.visitCompleted || !!namcoReferral).pipe(

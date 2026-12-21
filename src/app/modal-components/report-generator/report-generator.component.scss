@@ -15,8 +15,13 @@
 
     h6 {
       font-weight: bold;
-      font-size: 17px;
-      line-height: 140%;
+      font-size: 20px;
+
+      // Long report names (e.g. WebRTC Consultation and Nudge events) use a smaller title.
+      &.long-title {
+        font-size: 18px;
+        line-height: 1.3;
+      }
     }
 
     .modal-close-btn {
