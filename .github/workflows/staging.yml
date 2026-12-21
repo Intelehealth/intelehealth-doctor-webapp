@@ -6,7 +6,7 @@ on:
     paths-ignore:
       - '.github/workflows/**'           # don't deploy when only workflow files change...
       - '!.github/workflows/staging.yml' # ...except this workflow itself (use your real filename)
-  workflow_dispatch:  # Allows manual trigger
+  workflow_dispatch: {} # Allows manual trigger
 
 jobs:
   build-and-deploy:
