@@ -23,6 +23,7 @@ import { PrimaryNoteViewComponent } from './primary-note-view/primary-note-view.
 import { SpecialistDoctorNoteComponent } from './specialist-doctor-note/specialist-doctor-note.component';
 import { DoctorNoteComponent } from './doctor-note/doctor-note.component';
 import { VISIT_SECTIONS } from 'src/app/utils/visit-sections';
+import { TurnLayout } from './turn-layout';
 import {
   CURRENT_VISITS_TITLE, PRIMARY_NOTE_TITLE, SPECIALIST_NOTE_TITLE
 } from './specialist-doctor-note/specialist-doctor-note.constants';
@@ -224,6 +225,7 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
     if (!this.additionalNotesEnabled) {
       this.sections = this.sections.filter(s => s.key !== 'notes');
     }
+    this.applyTurnLayout();
     const visitSummaryConfig = this.appConfigService?.patient_visit_summary;
     this.doctorNoteNav = [
       ...(visitSummaryConfig?.family_history_notes
@@ -247,6 +249,32 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
       this.chatDialogRef = undefined;
     }
     deleteCacheData(visitTypes.PATIENT_VISIT_PROVIDER);
+  }
+
+  /**
+  * Turn Server on: sidebar lists only the sections the old Visit Summary shows, with its wording
+  * (see TurnLayout); v2's own order and styling are kept. The cards follow the same rules.
+  */
+  private applyTurnLayout(): void {
+    const layout = new TurnLayout(this.appConfigService);
+    if (!layout.enabled) { return; }
+    this.sections = this.sections
+      .filter(s => s.key === 'refer' || layout.showSection(s.key))
+      .map(s => ({ ...s, label: layout.sectionTitle(s.key, s.label) }));
+
+    const hidden = new Set<string>([
+      ...(layout.showInteraction ? [] : ['interaction']),
+      ...(layout.showNote ? [] : ['note']),
+      ...(layout.showAdvice ? [] : ['advice']),
+      ...(layout.showFollowUp ? [] : ['followup']),
+    ]);
+    const testTitle = this.appConfigService?.mobilab_section ? 'Test' : 'Investigations';
+    this.doctorNoteNav = this.doctorNoteNav
+      .filter(item => !hidden.has(item.key.replace(/^dn-/, '')))
+      .map(item => {
+        const key = item.key.replace(/^dn-/, '');
+        return { ...item, label: key === 'test' ? testTitle : layout.noteTitle(key, item.label) };
+      });
   }
 
   private isVisitSectionEnabled(key: string): boolean {

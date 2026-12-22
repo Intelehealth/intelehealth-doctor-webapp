@@ -66,6 +66,8 @@ import { NamcoReferralComponent } from './admin-actions/namco-referral/namco-ref
 import { VisitSummaryV2ConfigComponent } from './admin-actions/visit-summary-v2/visit-summary-v2.component';
 import { NcdComponent } from './admin-actions/ncd/ncd.component';
 import { MobilabComponent } from './admin-actions/mobilab/mobilab.component';
+import { TurnServerComponent } from './admin-actions/turn-server/turn-server.component';
+import { DoctorAvailabilityComponent } from './doctor-availability/doctor-availability.component';
 
 
 // AoT requires an exported function for factories
@@ -204,6 +206,10 @@ const routes: Routes = [
             component: MobilabComponent
           },
           {
+            path: 'turn-server',
+            component: TurnServerComponent
+          },
+          {
             path: '',
             component: AdminActionsComponent
           }
@@ -212,6 +218,11 @@ const routes: Routes = [
       {
         path: 'report',
         component: ReportsComponent
+      },
+      {
+        // Turn only: the component sends other servers back to Admin.
+        path: 'doctor-availability',
+        component: DoctorAvailabilityComponent
       },
     ]
   }
@@ -252,7 +263,9 @@ const routes: Routes = [
     VisitSummaryV2ConfigComponent,
     NcdComponent,
     MobilabComponent,
-    QmsComponent
+    TurnServerComponent,
+    QmsComponent,
+    DoctorAvailabilityComponent
   ],
   imports: [
     CommonModule,

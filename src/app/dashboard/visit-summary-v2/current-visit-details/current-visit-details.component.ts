@@ -1,4 +1,6 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { AppConfigService } from 'src/app/services/app-config.service';
+import { TurnLayout } from '../turn-layout';
 import {
   ComplaintDetail, DetailRow, DocItem, SymptomGroup, VitalCell,
   ImageItem,
@@ -39,7 +41,12 @@ export class CurrentVisitDetailsComponent {
   @Output() startVisit = new EventEmitter<void>();
   @Output() reassign = new EventEmitter<string>();
 
-  constructor(private coreService: CoreService) {}
+  /** Turn Server on: shows only the sections the old Visit Summary shows (v2 layout and titles kept). */
+  readonly layout: TurnLayout;
+
+  constructor(private coreService: CoreService, appConfigService: AppConfigService) {
+    this.layout = new TurnLayout(appConfigService);
+  }
 
   toggleSection(key: string): void {
     this.collapsed[key] = !this.collapsed[key];

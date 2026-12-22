@@ -31,16 +31,17 @@
   </div>
 </ng-template>
 
-<section id="section-dn-interaction" class="vs2-section-card">
+<!-- Turn Server on: rows, titles and options follow the old Visit Summary (see TurnLayout). -->
+<section id="section-dn-interaction" class="vs2-section-card" *ngIf="layout.showInteraction">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('interaction')">
     <img class="vs2-section-icon-img" src="assets/svgs/patient-interaction.svg" alt="" />
-    <span>Patient interaction</span>
+    <span>{{ layout.noteTitle('interaction', 'Patient interaction') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['interaction'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
   <div class="vs2-section-body" *ngIf="!collapsed['interaction']">
 
-  <div class="vs2-ayu-card" [class.vs2-ayu-open]="ayuQuestionsExpanded">
+  <div class="vs2-ayu-card" [class.vs2-ayu-open]="ayuQuestionsExpanded" *ngIf="layout.showAyuQuestions">
     <div class="vs2-ayu-banner" (click)="ayuQuestionsExpanded = !ayuQuestionsExpanded">
       <img class="vs2-ayu-icon" src="assets/svgs/ayu-logo.svg" alt="" />
       <div class="vs2-ayu-text">
@@ -104,6 +105,7 @@
   </div>
 
   <ul class="vs2-bullet-list vs2-interaction-list">
+    <!-- AP2.0 x IDA sheet: "Connect with patient" + "Phone number is not available" are Common; "Connect with health worker" is IDA Only -->
     <li *ngIf="connectWithPatientEnabled">
       <div class="vs2-form-row">
         <span class="vs2-field-label">Connect with patient</span>
@@ -122,7 +124,7 @@
         </span>
       </div>
     </li>
-    <li *ngIf="!isMCCUser">
+    <li *ngIf="!isMCCUser && layout.showIdaOnly">
       <div class="vs2-form-row">
         <span class="vs2-field-label">Connect with health worker</span>
         <span class="vs2-connect-actions">
@@ -136,7 +138,7 @@
         </span>
       </div>
     </li>
-    <li>
+    <li *ngIf="layout.interactionSub('Patient')">
       <div class="vs2-form-row">
         <span class="vs2-field-label">Have you spoken with the patient directly?</span>
         <label class="vs2-radio"><input type="radio" name="spoken" [value]="true" [(ngModel)]="spokenToPatient" /> Yes</label>
@@ -159,7 +161,8 @@
   <div class="vs2-divider"></div>
   <div class="vs2-section-body" *ngIf="!collapsed['diagnosis']">
 
-  <div class="vs2-ayu-card vs2-summary-card" *ngIf="aiDiagnosisState === 'ready' && aiResponseReceived">
+  <!-- AI Clinical Summary: "IDA Only" in the AP2.0 x IDA sheet (hidden on Turn) -->
+  <div class="vs2-ayu-card vs2-summary-card" *ngIf="layout.showIdaOnly && aiDiagnosisState === 'ready' && aiResponseReceived">
     <div class="vs2-ayu-banner" (click)="aiSummaryExpanded = !aiSummaryExpanded">
       <img class="vs2-ayu-icon" src="assets/svgs/ayu-logo.svg" alt="" />
       <div class="vs2-ayu-text">
@@ -213,7 +216,7 @@
   </div>
 
   <ng-container *ngIf="aiDiagnosisState === 'ready'">
-    <div class="vs2-ai-disclaimer">
+    <div class="vs2-ai-disclaimer" *ngIf="layout.showIdaOnly">
       <b>Disclaimer:</b> This AI-generated suggestion is intended to support not replace your clinical judgment and may
       not account for all relevant factors. Please use your own judgement before acting.
     </div>
@@ -353,7 +356,7 @@
   </div>
 </section>
 
-<section id="section-dn-note" class="vs2-section-card">
+<section id="section-dn-note" class="vs2-section-card" *ngIf="layout.showNote">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('note')">
     <img class="vs2-section-icon-img" src="assets/svgs/note.svg" alt="" />
     <span>Note/Outcome</span>
@@ -568,7 +571,7 @@
   </div>
 </section>
 
-<section id="section-dn-advice" class="vs2-section-card">
+<section id="section-dn-advice" class="vs2-section-card" *ngIf="layout.showAdvice">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('advice')">
     <img class="vs2-section-icon-img" src="assets/svgs/advice.svg" alt="" />
     <span>Advice</span>
@@ -595,9 +598,10 @@
     </div>
   </ng-container>
 
-  <h4 class="vs2-selected-title vs2-bundle-title">Advice Bundles</h4>
+  <!-- Advice bundles: "IDA Only" in the AP2.0 x IDA sheet (hidden on Turn) -->
+  <h4 class="vs2-selected-title vs2-bundle-title" *ngIf="layout.showIdaOnly">Advice Bundles</h4>
 
-  <div class="vs2-bundle-row">
+  <div class="vs2-bundle-row" *ngIf="layout.showIdaOnly">
     <div class="vs2-bundle" *ngFor="let b of adviceBundles">
       <button class="vs2-bundle-chip" [class.vs2-bundle-chip-open]="openBundle === b" (click)="toggleBundle(b)">
         {{ b.name }} <mat-icon>{{ openBundle === b ? 'expand_less' : 'expand_more' }}</mat-icon>
@@ -742,7 +746,7 @@
 <section id="section-dn-referral" class="vs2-section-card" *ngIf="!namcoReferralEnabled">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('referral')">
     <img class="vs2-section-icon-img" src="assets/svgs/referal.svg" alt="" />
-    <span>Referral-Out</span>
+    <span>{{ layout.noteTitle('referral', 'Referral-Out') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['referral'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -765,8 +769,8 @@
     </div>
   </ng-container>
 
-  <div class="vs2-med-grid vs2-ref-grid">
-    <div class="vs2-field">
+  <div class="vs2-med-grid vs2-ref-grid" [class.vs2-ref-grid-two]="!referralFacilityEnabled && !referralPriorityEnabled" [class.vs2-ref-grid-turn]="layout.enabled">
+    <div class="vs2-field" *ngIf="referralFacilityEnabled">
       <span class="vs2-field-label">Referral facility</span>
       <ng-select
         class="vs2-ng-select vs2-ng-select-grid"
@@ -790,7 +794,7 @@
         placeholder="Select specialization">
       </ng-select>
     </div>
-    <div class="vs2-field">
+    <div class="vs2-field" *ngIf="referralPriorityEnabled">
       <span class="vs2-field-label">Priority of referral</span>
       <ng-select
         class="vs2-ng-select vs2-ng-select-grid"
@@ -803,7 +807,7 @@
       </ng-select>
     </div>
     <div class="vs2-field">
-      <span class="vs2-field-label">Referral for(Reason)</span>
+      <span class="vs2-field-label">{{ layout.enabled ? 'Remarks' : 'Referral for(Reason)' }}</span>
       <input class="vs2-input" placeholder="Enter Reason" [(ngModel)]="newReferral.reason" />
     </div>
   </div>
@@ -822,8 +826,8 @@
         </span>
       </div>
       <div class="vs2-added-chips">
-        <span class="vs2-chip vs2-chip-grey" *ngIf="r.facility">{{ r.facility }}</span>
-        <span class="vs2-chip vs2-chip-solid-sm" *ngIf="r.priority">{{ r.priority }}</span>
+        <span class="vs2-chip vs2-chip-grey" *ngIf="referralFacilityEnabled && r.facility">{{ r.facility }}</span>
+        <span class="vs2-chip vs2-chip-solid-sm" *ngIf="referralPriorityEnabled && r.priority">{{ r.priority }}</span>
         <span class="vs2-chip vs2-chip-grey" *ngIf="r.reason && r.reason !== '-'">{{ r.reason }}</span>
       </div>
     </div>
@@ -831,7 +835,7 @@
   </div>
 </section>
 
-<section id="section-dn-followup" class="vs2-section-card">
+<section id="section-dn-followup" class="vs2-section-card" *ngIf="layout.showFollowUp">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('followup')">
     <img class="vs2-section-icon-img" src="assets/svgs/follow-up.svg" alt="" />
     <span>Follow-up</span>
@@ -862,20 +866,21 @@
   </div>
 
   <!-- Type column only when the follow-up Type can be picked (followUpTypeEnabled). -->
-  <div class="vs2-table vs2-fu-note-table" [class.vs2-fu-note-table-no-type]="!followUpTypeEnabled" *ngIf="followUpUuid">
+  <div class="vs2-table vs2-fu-note-table" [class.vs2-fu-note-table-no-type]="!showFollowUpTypeColumn"
+    [class.vs2-fu-note-table-no-time]="!layout.showFollowUpTime" *ngIf="followUpUuid">
     <div class="vs2-table-head">
       <span>Follow Up Requested</span>
-      <span *ngIf="followUpTypeEnabled">Type</span>
+      <span *ngIf="showFollowUpTypeColumn">Type</span>
       <span>Date</span>
-      <span>Time</span>
+      <span *ngIf="layout.showFollowUpTime">Time</span>
       <span>Reason</span>
       <span></span>
     </div>
     <div class="vs2-table-row">
       <span>{{ savedFollowUpYes ? 'Yes' : 'No' }}</span>
-      <span *ngIf="followUpTypeEnabled">{{ savedFollowUpYes ? (followUpType || '-') : '-' }}</span>
+      <span *ngIf="showFollowUpTypeColumn">{{ savedFollowUpYes ? (followUpType || '-') : '-' }}</span>
       <span>{{ followUpDate ? (followUpDate | date : 'dd MMMM yyyy') : '-' }}</span>
-      <span>{{ followUpTime || '-' }}</span>
+      <span *ngIf="layout.showFollowUpTime">{{ followUpTime || '-' }}</span>
       <span>{{ followUpReason || '-' }}</span>
       <span class="vs2-added-actions">
         <mat-icon class="vs2-delete-icon" (click)="deleteFollowUp()">delete_outline</mat-icon>
@@ -899,7 +904,7 @@
         </label>
       </div>
       </li>
-      <li>
+      <li *ngIf="layout.showQuickFollowUp">
       <div class="vs2-form-row">
         <span class="vs2-field-label">Quick follow-up</span>
         <span class="vs2-quick-fu">
@@ -916,7 +921,7 @@
         <app-follow-up-date-picker [value]="followUpDate" [min]="minFollowUpDate" (valueChange)="followUpDate = $event; onFollowUpDateChange()"></app-follow-up-date-picker>
       </div>
       </li>
-      <li>
+      <li *ngIf="layout.showFollowUpTime">
       <div class="vs2-form-row">
         <span class="vs2-field-label">Select time<span class="vs2-req">*</span></span>
         <ng-select
@@ -936,7 +941,7 @@
       </div>
       </li>
       </ul>
-      <button class="vs2-btn-primary" [disabled]="!followUpDate || !followUpTime" (click)="saveFollowUp()">Save</button>
+      <button class="vs2-btn-primary" [disabled]="!followUpDate || (layout.showFollowUpTime && !followUpTime)" (click)="saveFollowUp()">Save</button>
     </ng-container>
   </ng-container>
   </div>

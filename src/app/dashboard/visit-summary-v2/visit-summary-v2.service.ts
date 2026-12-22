@@ -19,6 +19,7 @@ import { DiagnosisService } from 'src/app/services/diagnosis.service';
 import { AppointmentService } from 'src/app/services/appointment.service';
 import { EncounterService } from 'src/app/services/encounter.service';
 import { LinkService } from 'src/app/services/link.service';
+import { MindmapService } from 'src/app/services/mindmap.service';
 import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper.service';
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { AiddxService, AiTxService } from 'aiddx-library';
@@ -120,7 +121,8 @@ export class VisitSummaryV2Service {
     private providerService: ProviderService,
     private rolesService: NgxRolesService,
     private toastr: ToastrService,
-    private analytics: AnalyticsService
+    private analytics: AnalyticsService,
+    private mindmapService: MindmapService
   ) {}
 
   /** MCC users don't get the Kaleyra call button, as in the old Visit Summary. */
@@ -1325,14 +1327,7 @@ export class VisitSummaryV2Service {
         { concept: '7a9cb7bc-9ab9-4ff0-ae82-7a1bd2cca93e', value: JSON.stringify(this.buildDoctorDetails(provider)) }
       ]
     }).pipe(tap(() => {
-      // Turn deployments only (no health worker to end the visit): prescription is shared ->
-      // end the visit (sets stopDatetime) so it moves from In-progress to Completed visits.
-      // A failure is logged and does not affect the share.
-      if (environment.isTurnServer) {
-        this.visitService.endVisit(visitUuid).subscribe({
-          error: (err) => console.error(`[visit-summary-v2] could not end visit ${visitUuid} after prescription share`, err),
-        });
-      }
+      // Turn: the visit is ended in notifyTurnAndEndVisit(), after Turn has answered.
       this.appointmentService.completeAppointment({ visitUuid }).subscribe({ error: () => {} });
       this.linkService.shortUrl(`/i/${visitUuid}`).subscribe({
         next: (res: ApiResponseModel) => {
@@ -1347,6 +1342,25 @@ export class VisitSummaryV2Service {
         error: () => {}
       });
     }));
+  }
+
+  /**
+  * Turn only (same as the old visit summary): notify the patient on WhatsApp that the
+  * prescription is ready, then end the visit. Turn saves the patient's held feedback before
+  * it answers, and OpenMRS rejects encounters dated after the visit's stop time, so the visit
+  * is ended only after Turn has answered. A failure is logged and does not affect the share.
+  * @param {string} visitUuid - Visit whose prescription was shared
+  * @param {boolean} resend - Update Prescription: send again even if already sent once
+  */
+  notifyTurnAndEndVisit(visitUuid: string, resend = false): void {
+    if (!this.appConfigService.isTurnServerEnabled || !visitUuid) { return; }
+    const endVisit = () => this.visitService.endVisit(visitUuid).subscribe({
+      error: (err) => console.error(`[visit-summary-v2] could not end visit ${visitUuid} after prescription share`, err),
+    });
+    this.visitService.getVisitForPrescription(visitUuid).subscribe({
+      next: (freshVisit) => this.mindmapService.notifyPrescriptionOnTurn(visitUuid, freshVisit, resend, endVisit),
+      error: () => this.mindmapService.notifyPrescriptionOnTurn(visitUuid, undefined, resend, endVisit),
+    });
   }
 
   private buildDoctorDetails(provider: any): any {
