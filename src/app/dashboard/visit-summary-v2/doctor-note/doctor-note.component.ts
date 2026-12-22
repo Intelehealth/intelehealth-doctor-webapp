@@ -35,6 +35,7 @@ import {
   TIMING_OPTIONS
 } from './doctor-note.constants';
 import { NamcoReferralOutComponent } from '../namco-referral-out/namco-referral-out.component';
+import { REFERRAL_CONSENT_YES, REFERRAL_DECISION_NAMCO } from '../namco-referral-out/namco-referral-out.constants';
 import { MobilabService } from 'src/app/services/mobilab.service';
 import { TurnLayout } from '../turn-layout';
 
@@ -440,10 +441,11 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
         this.savedFollowUpYes = draft.followUp.wantFollowUp;
         this.followUpTimeSlots = this.v2Service.getFollowUpTimeSlots(this.followUpDate);
       }
-      if (this.addedDiagnoses.length && !this.addedMedicines.length) {
+      if (this.addedDiagnoses.length && !(this.visitCompleted && this.addedMedicines.length)) {
         this.loadAiTreatment();
       }
       this.draftLoaded = true;
+      this.removeBlockedFollowUp(false);
       this.maybeLoadInitialDdx();
     }, error: () => {
       this.draftLoaded = true;
@@ -627,14 +629,25 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       });
     };
     if (dx.uuid) {
-      this.v2Service.deleteObs(dx.uuid).subscribe(() => pullIntoEditor());
+      this.v2Service.deleteObs(dx.uuid).subscribe(() => {
+        pullIntoEditor();
+        this.removeManualDiagnoses([dx.name]);
+      });
       return;
     }
     pullIntoEditor();
   }
 
   deleteDiagnosis(index: number, uuid?: string): void {
-    this.v2Service.removeDraftItem(this.addedDiagnoses, index, uuid);
+    const name = this.addedDiagnoses[index]?.name;
+    this.v2Service.removeDraftItem(this.addedDiagnoses, index, uuid, () => {
+      if (uuid) { this.removeManualDiagnoses([name]); }
+    });
+  }
+
+  private removeManualDiagnoses(names: string[]): void {
+    if (isFeaturePresent('dp_diagnosis_secondary')) { return; }
+    this.v2Service.removeManualDiagnoses(this.visitUuid, names).subscribe();
   }
 
   get medicationPanelState(): AiMedicationState {
@@ -912,9 +925,37 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     this.selectedTests.splice(index, 1);
   }
 
-  /** Follow-up doesn't apply once the patient is handed off to a NAMCO specialist. */
-  get isNamcoReferralConfirmed(): boolean {
-    return !!this.namcoReferral?.confirmedNamcoReferral;
+  namcoDecision: string | null = null;
+  namcoConsent: string | null = null;
+
+  get isFollowUpBlocked(): boolean {
+    return this.namcoReferralEnabled && this.namcoDecision === REFERRAL_DECISION_NAMCO && this.namcoConsent === REFERRAL_CONSENT_YES;
+  }
+
+  onNamcoDecisionChange(state: { decision: string | null; consent: string | null }): void {
+    this.namcoDecision = typeof state?.decision === 'string' ? state.decision : null;
+    this.namcoConsent = typeof state?.consent === 'string' ? state.consent : null;
+    this.removeBlockedFollowUp(true);
+  }
+
+  private removeBlockedFollowUp(notify: boolean): void {
+    if (!this.isFollowUpBlocked || !this.draftLoaded || this.prescriptionShared || !this.canWrite()) { return; }
+    if (this.followUpUuid && this.savedFollowUpYes) {
+      const uuid = this.followUpUuid;
+      this.v2Service.deleteObs(uuid).subscribe({
+        next: () => {
+          if (this.followUpUuid === uuid) { this.clearFollowUp(); }
+          if (notify) { this.showFollowUpRemovedToast(); }
+        },
+        error: () => console.warn('Blocked follow-up could not be deleted', { visitUuid: this.visitUuid })
+      });
+    } else if (!this.followUpUuid && this.wantFollowUp) {
+      this.clearFollowUp();
+    }
+  }
+
+  private showFollowUpRemovedToast(): void {
+    this.coreService.showToast('warning', 'Follow-up is not applicable for a Namco referral, so it has been removed.', 'Follow-up Removed', 'warning-follow-up-removed-toast');
   }
 
   applyAiReferral(referral: { speciality: string; facility: string; priority: string; reason: string }): void {
@@ -926,10 +967,64 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     };
   }
 
+  isAiFollowUpAdded(followUp: AiFollowUp): boolean {
+    if (!followUp || !this.followUpUuid || !this.savedFollowUpYes) { return false; }
+    const reason = typeof followUp.reason === 'string' ? followUp.reason.trim().toLowerCase() : '';
+    const saved = typeof this.followUpReason === 'string' ? this.followUpReason.trim().toLowerCase() : '';
+    return !!reason && reason === saved;
+  }
+
+  toggleAiFollowUp(followUp: AiFollowUp): void {
+    if (this.isAiFollowUpAdded(followUp)) {
+      if (this.isFollowUpBlocked || this.prescriptionShared || !this.canWrite()) { return; }
+      this.deleteFollowUp();
+      return;
+    }
+    this.applyAiFollowUp(followUp);
+  }
+
   applyAiFollowUp(followUp: AiFollowUp): void {
-    if (!followUp) { return; }
+    if (!followUp || this.isFollowUpBlocked || this.prescriptionShared || !this.canWrite()) { return; }
+    if (this.followUpUuid && this.savedFollowUpYes) {
+      this.coreService.showToast('warning', 'Remove the saved follow-up to use this suggestion.', 'Follow-up Saved', 'warning-ai-follow-up-saved-toast');
+      return;
+    }
+    if (this.followUpUuid) {
+      const uuid = this.followUpUuid;
+      this.v2Service.deleteObs(uuid).subscribe({
+        next: () => {
+          if (this.followUpUuid !== uuid) { return; }
+          this.clearFollowUp();
+          this.prefillFollowUp(followUp);
+        },
+        error: () => console.warn('Saved no-follow-up could not be deleted', { visitUuid: this.visitUuid })
+      });
+      return;
+    }
+    this.prefillFollowUp(followUp);
+  }
+
+  private prefillFollowUp(followUp: AiFollowUp): void {
     this.wantFollowUp = true;
-    this.followUpReason = followUp.reason || this.followUpReason;
+    const reason = typeof followUp.reason === 'string' ? followUp.reason.trim() : '';
+    if (reason) { this.followUpReason = reason; }
+    const days = this.parseFollowUpDays(followUp);
+    if (days === null || this.followUpDate) { return; }
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() + days);
+    const value = followUpDateToString(date);
+    if (value < this.minFollowUpDate) { return; }
+    this.followUpDate = value;
+    this.onFollowUpDateChange();
+  }
+
+  private parseFollowUpDays(followUp: AiFollowUp): number | null {
+    const match = typeof followUp.duration === 'string' ? followUp.duration.match(/(\d+)\s*(day|week|month)s?/i) : null;
+    if (!match) { return null; }
+    const unit = match[2].toLowerCase();
+    const days = Number(match[1]) * (unit === 'week' ? 7 : unit === 'month' ? 30 : 1);
+    return Number.isFinite(days) ? days : null;
   }
 
   /** Save every selected test (like "Add Advice"). */

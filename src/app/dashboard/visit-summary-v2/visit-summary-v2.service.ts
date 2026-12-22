@@ -33,6 +33,7 @@ import {
   DEFAULT_MEDICINE_DURATION_UNIT, DURATION_UNIT_IN_DAYS
 } from './doctor-note/doctor-note.constants';
 import { isNcdScreeningEncounter, NcdScreening, ncdPhotoObsUuids, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 export interface DraftDiagnosis { name: string; type: string; status: string; code: string; uuid: string; }
 export interface DiagnosisOption { name: string; code: string; }
@@ -503,11 +504,21 @@ export class VisitSummaryV2Service {
     if (typeof value === 'string') {
       return value.trim() ? [{ speciality: '', facility: '', priority: '', reason: value.trim() }] : [];
     }
-    return (Array.isArray(value) ? value : []).map((r: any) => ({
-      speciality: r?.referral_to || '',
-      facility: r?.referral_facility || '',
+    if (value !== undefined && value !== null && !Array.isArray(value)) {
+      console.warn('AI referral ignored: unexpected response type', typeof value);
+    }
+    return (Array.isArray(value) ? value : []).filter((r: any) => {
+      if (!r || typeof r !== 'object') {
+        console.warn('AI referral item skipped: not an object');
+        return false;
+      }
+      const flag = r.referral_required;
+      return !(flag === false || (typeof flag === 'string' && flag.trim().toLowerCase() === 'false'));
+    }).map((r: any) => ({
+      speciality: typeof r.referral_to === 'string' ? r.referral_to.trim() : '',
+      facility: typeof r.referral_facility === 'string' ? r.referral_facility.trim() : '',
       priority: '',
-      reason: r?.remark || ''
+      reason: typeof r.remark === 'string' ? r.remark.trim() : ''
     })).filter((r: any) => !!r.speciality || !!r.reason);
   }
 
@@ -738,12 +749,12 @@ export class VisitSummaryV2Service {
 
   private followUpForPrescription(value: string): { suggested: string; date: string; time: string; reason: string } {
     if (this.isNoFollowUp(value)) { return { suggested: 'No', date: '', time: '', reason: '' }; }
-    const parts = value.split(',').filter(Boolean);
+    const parsed = parseFollowUpValue(value);
     return {
       suggested: 'Yes',
-      date: this.formatDate(parts[0]),
-      time: parts.find((p: string) => p.includes('Time:'))?.split('Time:')?.[1]?.trim() || '',
-      reason: parts.find((p: string) => p.includes('Remark:'))?.split('Remark:')?.[1]?.trim() || ''
+      date: this.formatDate(parsed.date),
+      time: parsed.time,
+      reason: parsed.reason
     };
   }
 
@@ -953,11 +964,11 @@ export class VisitSummaryV2Service {
       }
       let date = '', time = '', reason = '', type = '';
       if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-        const parts = obs.value.split(',').filter(Boolean);
-        date = this.toDateInput(parts[0]);
-        reason = parts.find((p: string) => p.includes('Remark:'))?.split('Remark:')?.[1]?.trim() || '';
-        time = parts.find((p: string) => p.includes('Time:'))?.split('Time:')?.[1]?.trim() || '';
-        type = parts.find((p: string) => p.includes('Type:'))?.split('Type:')?.[1]?.trim() || '';
+        const parsed = parseFollowUpValue(obs.value);
+        date = this.toDateInput(parsed.date);
+        reason = parsed.reason;
+        time = parsed.time;
+        type = parsed.type;
         if (type === 'null') { type = ''; }
         if (reason === 'null') { reason = ''; }
       } else {
@@ -1213,6 +1224,37 @@ export class VisitSummaryV2Service {
   /** WhatsApp chat link for a phone number, or null when there's no number. */
   whatsAppLink(phoneNo: string | null | undefined): string | null {
     return phoneNo ? `https://wa.me/${phoneNo.replace(/[^\d]/g, '')}` : null;
+  }
+
+  removeManualDiagnoses(visitUuid: string, names: any): Observable<any> {
+    if (!visitUuid) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'no visit uuid' });
+      return of(null);
+    }
+    if (!Array.isArray(names)) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'names not an array' });
+      return of(null);
+    }
+    const seen = new Set<string>();
+    const clean: string[] = [];
+    names.forEach(n => {
+      if (typeof n !== 'string') { return; }
+      const name = n.trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) { return; }
+      seen.add(key);
+      clean.push(name);
+    });
+    if (!clean.length) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'no valid names' });
+      return of(null);
+    }
+    return this.diagnosisService.removeManualDiagnosis(visitUuid, clean).pipe(
+      catchError((err: any) => {
+        console.warn('[ddx-manual-remove] failed', { visitUuid, status: err?.status });
+        return of(null);
+      })
+    );
   }
 
   /**
@@ -1631,13 +1673,14 @@ export class VisitSummaryV2Service {
     if (!this.appConfigService.patient_diagnostics_section) { return []; }
     const vitalObs = this.getVitalObs(encounters);
     const config: VitalModel[] = [...(this.appConfigService.patient_diagnostics || [])];
-    // HbA1c and RBS drive the NCD flow, so they stand out.
+    // HbA1c and RBS drive the NCD flow, so they stand out on visits with NCD screening data.
+    const hasNcdData = !!this.appConfigService.ncd_section && encounters.some(isNcdScreeningEncounter);
     const isNcdTest = (d: VitalModel) => d.name === 'HbA1c' || d.key === 'random_blood_sugar';
     return config.map(d => ({
       label: d.name,
       value: this.getObsValue(d.uuid, d.key, vitalObs, config) || 'No information',
       bold: d.name === 'HbA1c',
-      highlight: !!this.appConfigService.ncd_section && isNcdTest(d)
+      highlight: hasNcdData && isNcdTest(d)
     }));
   }
 

@@ -8,6 +8,7 @@ import {
 } from 'src/app/model/model';
 import { conceptIds, visitTypes } from 'src/config/constant';
 import { obsParse } from 'src/app/utils/utility-functions';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 /**
  * Read-only display of the referring (normal) doctor's "Visit Note" encounter — diagnosis,
@@ -248,12 +249,12 @@ export class PrimaryDoctorNoteComponent implements OnChanges {
         let followUpDate: string, followUpTime: string, followUpReason: string, followUpType: string;
         let wantFollowUp = 'No';
         if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-          const result = obs.value.split(',').filter(Boolean);
-          const remark = result.find((v: string) => v.includes('Remark:'))?.split('Remark:')?.[1]?.trim();
-          const time = result.find((v: string) => v.includes('Time:'))?.split('Time:')?.[1]?.trim();
-          const type = result.find((v: string) => v.includes('Type:'))?.split('Type:')?.[1]?.trim();
+          const parsed = parseFollowUpValue(obs.value);
+          const remark = parsed.reason;
+          const time = parsed.time;
+          const type = parsed.type;
           wantFollowUp = 'Yes';
-          followUpDate = result[0];
+          followUpDate = parsed.date;
           followUpTime = time && time !== 'NA' ? time : null;
           followUpReason = remark && remark !== 'NA' ? remark : null;
           followUpType = type && type !== 'NA' && type !== 'null' ? type : null;

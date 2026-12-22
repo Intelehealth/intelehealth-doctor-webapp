@@ -252,7 +252,12 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
   }
 
   deleteDiagnosis(index: number, uuid?: string): void {
-    this.v2Service.removeDraftItem(this.diagnoses, index, uuid);
+    const name = this.diagnoses[index]?.name;
+    this.v2Service.removeDraftItem(this.diagnoses, index, uuid, () => {
+      if (uuid && !isFeaturePresent('dp_diagnosis_secondary')) {
+        this.v2Service.removeManualDiagnoses(this.visitUuid, [name]).subscribe();
+      }
+    });
   }
 
   addNote(): void {
