@@ -2385,6 +2385,17 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
 
 .vs2-ref-grid {
   grid-template-columns: repeat(4, 1fr);
+
+  // Only "Referral to" + "Remarks" (facility / priority hidden): wider fields, not 2 empty columns.
+  &.vs2-ref-grid-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+
+  // Turn only: smaller dropdown options so longer specialities fit.
+  &.vs2-ref-grid-turn .vs2-ng-select .ng-dropdown-panel .ng-option {
+    font-size: 13px;
+    padding: 7px 12px;
+  }
 }
 
 .vs2-field {
@@ -2797,6 +2808,17 @@ app-patient-header-card:has(+ .vs2-in-progress-banner) .vs2-patient-card {
   &.vs2-fu-note-table-no-type .vs2-table-head,
   &.vs2-fu-note-table-no-type .vs2-table-row {
     grid-template-columns: 1.4fr 1.2fr 1fr 1.6fr 0.5fr;
+  }
+
+  // Turn (no followUpTime feature): no Time column, as in the old Visit Summary.
+  &.vs2-fu-note-table-no-time .vs2-table-head,
+  &.vs2-fu-note-table-no-time .vs2-table-row {
+    grid-template-columns: 1.4fr 1fr 1.2fr 1.6fr 0.5fr;
+  }
+
+  &.vs2-fu-note-table-no-type.vs2-fu-note-table-no-time .vs2-table-head,
+  &.vs2-fu-note-table-no-type.vs2-fu-note-table-no-time .vs2-table-row {
+    grid-template-columns: 1.4fr 1.2fr 1.6fr 0.5fr;
   }
 }
 

@@ -81,7 +81,8 @@
     </div>
   </section>
 
-  <section class="vs2-section-card">
+  <!-- Hidden when Vitals is off in the visit sections config (Turn Server on), as in the old page -->
+  <section class="vs2-section-card" *ngIf="showVitals">
     <div class="vs2-section-title">
       <img class="vs2-section-icon-img" src="assets/svgs/vitals.svg" alt="" />
       <span>Past Vitals</span>
@@ -280,7 +281,7 @@
   <section class="vs2-section-card">
     <div class="vs2-section-title">
       <img class="vs2-section-icon-img" src="assets/svgs/test.svg" alt="" />
-      <span>Test</span>
+      <span>{{ testTitle }}</span>
       <mat-icon class="vs2-chevron">expand_less</mat-icon>
     </div>
     <div class="vs2-divider"></div>
@@ -292,21 +293,22 @@
   <section class="vs2-section-card">
     <div class="vs2-section-title">
       <img class="vs2-section-icon-img" src="assets/svgs/referal.svg" alt="" />
-      <span>Referral-Out</span>
+      <span>{{ layout.noteTitle('referral', 'Referral-Out') }}</span>
       <mat-icon class="vs2-chevron">expand_less</mat-icon>
     </div>
     <div class="vs2-divider"></div>
+    <!-- Same columns as the Doctor's Note: facility / priority follow FEATURES_LIST -->
     <div class="vs2-table vs2-ref-table">
-      <div class="vs2-table-head">
-        <span>Referral facility</span>
+      <div class="vs2-table-head" [style.grid-template-columns]="referralColumns">
+        <span *ngIf="referralFacilityEnabled">Referral facility</span>
         <span>Referral to</span>
-        <span>Priority of referral</span>
-        <span>Referral for(Reason)</span>
+        <span *ngIf="referralPriorityEnabled">Priority of referral</span>
+        <span>{{ layout.enabled ? 'Remarks' : 'Referral for(Reason)' }}</span>
       </div>
-      <div class="vs2-table-row">
-        <span>{{ visit.prescription.referral.facility }}</span>
+      <div class="vs2-table-row" [style.grid-template-columns]="referralColumns">
+        <span *ngIf="referralFacilityEnabled">{{ visit.prescription.referral.facility }}</span>
         <span>{{ visit.prescription.referral.to }}</span>
-        <span>{{ visit.prescription.referral.priority }}</span>
+        <span *ngIf="referralPriorityEnabled">{{ visit.prescription.referral.priority }}</span>
         <span>{{ visit.prescription.referral.reason }}</span>
       </div>
     </div>
@@ -320,16 +322,16 @@
     </div>
     <div class="vs2-divider"></div>
     <div class="vs2-table vs2-fu-table">
-      <div class="vs2-table-head">
+      <div class="vs2-table-head" [style.grid-template-columns]="followUpColumns">
         <span>Follow-up suggested</span>
         <span>Follow-up Date</span>
-        <span>Follow-up Time</span>
+        <span *ngIf="layout.showFollowUpTime">Follow-up Time</span>
         <span>Reason for follow-up</span>
       </div>
-      <div class="vs2-table-row">
+      <div class="vs2-table-row" [style.grid-template-columns]="followUpColumns">
         <span>{{ visit.prescription.followUp.suggested }}</span>
         <span>{{ visit.prescription.followUp.date }}</span>
-        <span>{{ visit.prescription.followUp.time }}</span>
+        <span *ngIf="layout.showFollowUpTime">{{ visit.prescription.followUp.time }}</span>
         <span>{{ visit.prescription.followUp.reason }}</span>
       </div>
     </div>

@@ -43,6 +43,7 @@ export class AppConfigService {
   public visit_summary_v2_section: boolean;
   public ncd_section: boolean;
   public mobilab_section: boolean;
+  public turn_server_section: boolean;
   public prescription_notes_section: boolean;
   public prescription_notes: { specialty: string; notes: string[]; is_enabled: boolean }[];
   constructor(private http: HttpClient) { }
@@ -53,9 +54,36 @@ export class AppConfigService {
       .then((data) => {
         this.setPatientVisitSections(data)
         Object.assign(this, data);
+        this.applyTurnServerSwitch(data);
         return data;
       });
     return promise;
+  }
+
+  /**
+  * Admin "Turn Server" switch (turn_server_section). Once published it overrides IS_TURN_SERVER
+  * from the env; until then the env value stays. Runs in APP_INITIALIZER, before any component
+  * reads environment.isTurnServer (ih-library gets the same environment object).
+  */
+  private applyTurnServerSwitch(data: any): void {
+    const value = data?.turn_server_section;
+    if (value === undefined || value === null || value === '') { return; }
+    (environment as any).isTurnServer = AppConfigService.isOn(value);
+  }
+
+  /**
+  * Turn mode from the admin "Turn Server" switch (published turn_server_section).
+  * Falls back to IS_TURN_SERVER from the env only while the switch has never been published.
+  */
+  get isTurnServerEnabled(): boolean {
+    const value = this.turn_server_section as unknown;
+    if (value === undefined || value === null || value === '') { return !!(environment as any).isTurnServer; }
+    return AppConfigService.isOn(value);
+  }
+
+  /** Published booleans can arrive as true/1/"1"/"true". */
+  private static isOn(value: unknown): boolean {
+    return value === true || value === 1 || value === '1' || value === 'true';
   }
 
   setPatientVisitSections(data: any) {

@@ -547,7 +547,14 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
       next: (res) => {
         if (!res) { this.showShareError(); return; }
         this.prescriptionShared = true;
-        this.showShareSuccess();
+        // Turn: notify the patient on WhatsApp, then end the visit once Turn has answered.
+        this.v2Service.notifyTurnAndEndVisit(this.visitUuid);
+        // Turn: doctor intake feedback first (skipped elsewhere), then the success modal.
+        this.coreService.openDoctorIntakeFeedbackModal({
+          visitUuid: this.visitUuid,
+          patientUuid: this.patientUuid,
+          doctorUuid: this.provider?.uuid,
+        }).subscribe(() => this.showShareSuccess());
       },
       error: () => this.showShareError()
     });

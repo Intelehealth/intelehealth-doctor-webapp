@@ -37,6 +37,7 @@ import {
 import { NamcoReferralOutComponent } from '../namco-referral-out/namco-referral-out.component';
 import { REFERRAL_CONSENT_YES, REFERRAL_DECISION_NAMCO } from '../namco-referral-out/namco-referral-out.constants';
 import { MobilabService } from 'src/app/services/mobilab.service';
+import { TurnLayout } from '../turn-layout';
 
 type HistoryNoteKind = 'family' | 'pastMedical';
 
@@ -62,6 +63,13 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   readonly isMCCUser = this.v2Service.isMCCUser();
   /** "Connect with patient" (call / WhatsApp the patient) isn't used in the NAS project. */
   readonly connectWithPatientEnabled = environment.brandName !== 'NAS';
+  /** Turn Server on: sections, titles and options as in the old Visit Summary. */
+  readonly layout = new TurnLayout(this.appConfigService);
+
+  /** Saved follow-up table: Type column when it can be picked, and always on Turn (AP2.0 sheet 21.2: Telemedicine). */
+  get showFollowUpTypeColumn(): boolean {
+    return this.followUpTypeEnabled || this.layout.enabled;
+  }
 
   readonly contextChips = CONTEXT_CHIPS;
   readonly diagnosisTypes = DIAGNOSIS_TYPES;
@@ -162,6 +170,10 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   newReferral: { speciality: string | null; facility: string | null; priority: string | null; reason: string } =
     { speciality: null, facility: null, priority: DEFAULT_REFERRAL_PRIORITY, reason: '' };
   referrals: DraftReferral[] = [];
+  /** Same rule as the old Visit Summary: listed in FEATURES_LIST (env) = hidden. */
+  /** Turn only: hidden when listed in FEATURES_LIST (as the old page). Other servers: always shown. */
+  get referralFacilityEnabled(): boolean { return !this.layout.enabled || isFeaturePresent('referralFacility', true); }
+  get referralPriorityEnabled(): boolean { return !this.layout.enabled || isFeaturePresent('priorityOfReferral', true); }
 
   /** Referring (non-NAMCO) doctor with the NAMCO referral flow on — Referral section is app-namco-referral-out. */
   namcoReferralEnabled = false;
@@ -1266,23 +1278,41 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   }
 
   private completeVisitAndShare(): void {
+    // Turn, Update Prescription (same as the old visit summary): send the prescription to the
+    // patient on WhatsApp again, without a new visit-complete encounter.
+    if (this.layout.enabled && this.visitCompleted) {
+      this.v2Service.notifyTurnAndEndVisit(this.visitUuid, true);
+      this.openShareSuccessModal();
+      return;
+    }
     this.v2Service.completeVisit(this.visitUuid, this.patientUuid, this.provider).subscribe({
       next: (res) => {
         if (!res) { this.showSharePrescriptionError(); return; }
         this.prescriptionShared = true;
         this.visitCompleted = true;
         this.queueService.markPrescriptionShared(this.visitUuid).subscribe();
+        // Turn: notify the patient on WhatsApp, then end the visit once Turn has answered.
+        this.v2Service.notifyTurnAndEndVisit(this.visitUuid);
         // ABDM: link this visit's care context with the selected HI types
         this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patientInfo, encounterUuid: res.uuid, hiTypes: this.abdmHiTypes });
-        this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
-          if (result === 'view') {
-            this.coreService.openVisitPrescriptionModal({ uuid: this.visitUuid });
-          } else if (result === 'dashboard') {
-            this.router.navigate(['/dashboard']);
-          }
-        });
+        // Turn: doctor intake feedback first (skipped elsewhere), then the success modal.
+        this.coreService.openDoctorIntakeFeedbackModal({
+          visitUuid: this.visitUuid,
+          patientUuid: this.patientUuid,
+          doctorUuid: this.provider?.uuid,
+        }).subscribe(() => this.openShareSuccessModal());
       },
       error: () => this.showSharePrescriptionError()
+    });
+  }
+
+  private openShareSuccessModal(): void {
+    this.coreService.openSharePrescriptionSuccessModal().subscribe((result: string | boolean) => {
+      if (result === 'view') {
+        this.coreService.openVisitPrescriptionModal({ uuid: this.visitUuid });
+      } else if (result === 'dashboard') {
+        this.router.navigate(['/dashboard']);
+      }
     });
   }
 

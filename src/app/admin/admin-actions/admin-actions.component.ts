@@ -189,6 +189,13 @@ export class AdminActionsComponent implements OnInit {
       path: "admin/actions/mobilab",
       isLocalPath: true
     },
+    {
+      title: "Turn Server",
+      desc: "Turn WhatsApp mode on or off for this server",
+      icon: "assets/svgs/whatsapp-modal-icon.svg",
+      path: "admin/actions/turn-server",
+      isLocalPath: true
+    },
   ];
   constructor(
     private pageTitleService: PageTitleService,
