@@ -56,6 +56,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   @Input() visit!: VisitModel;
   @Input() patientInfo!: PatientModel;
   @Input() visitCompleted = false;
+  /** Visit ended (stopDatetime set): on Turn it is auto-ended once the prescription is shared. */
+  @Input() visitEnded = false;
   @Input() visitReferred = false;
 
   /** Kaleyra call to the visit's health worker — hidden for MCC users, as in the old Visit Summary. */
@@ -1281,7 +1283,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
     // Turn, Update Prescription (same as the old visit summary): send the prescription to the
     // patient on WhatsApp again, without a new visit-complete encounter.
     if (this.layout.enabled && this.visitCompleted) {
-      this.v2Service.notifyTurnAndEndVisit(this.visitUuid, true);
+      this.v2Service.notifyTurnAndEndVisit(this.visitUuid, true, () => this.visitEnded = true);
       this.openShareSuccessModal();
       return;
     }
@@ -1292,7 +1294,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
         this.visitCompleted = true;
         this.queueService.markPrescriptionShared(this.visitUuid).subscribe();
         // Turn: notify the patient on WhatsApp, then end the visit once Turn has answered.
-        this.v2Service.notifyTurnAndEndVisit(this.visitUuid);
+        this.v2Service.notifyTurnAndEndVisit(this.visitUuid, false, () => this.visitEnded = true);
         // ABDM: link this visit's care context with the selected HI types
         this.abdmService.linkVisitToABDM({ visit: this.visit, patient: this.patientInfo, encounterUuid: res.uuid, hiTypes: this.abdmHiTypes });
         // Turn: doctor intake feedback first (skipped elsewhere), then the success modal.

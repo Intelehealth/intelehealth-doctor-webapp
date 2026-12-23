@@ -1394,9 +1394,10 @@ export class VisitSummaryV2Service {
   * @param {string} visitUuid - Visit whose prescription was shared
   * @param {boolean} resend - Update Prescription: send again even if already sent once
   */
-  notifyTurnAndEndVisit(visitUuid: string, resend = false): void {
+  notifyTurnAndEndVisit(visitUuid: string, resend = false, onEnded?: () => void): void {
     if (!this.appConfigService.isTurnServerEnabled || !visitUuid) { return; }
     const endVisit = () => this.visitService.endVisit(visitUuid).subscribe({
+      next: () => onEnded?.(),
       error: (err) => console.error(`[visit-summary-v2] could not end visit ${visitUuid} after prescription share`, err),
     });
     this.visitService.getVisitForPrescription(visitUuid).subscribe({
