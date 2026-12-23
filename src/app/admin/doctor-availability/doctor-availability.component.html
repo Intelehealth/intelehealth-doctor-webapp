@@ -17,35 +17,13 @@
           </div>
 
           <div class="da-legend" data-test-id="availabilityLegend">
-            <span class="da-legend__item"><span class="da-legend__swatch available"></span>{{ 'Available' | translate }}</span>
-            <span class="da-legend__item"><span class="da-legend__swatch booked"></span>{{ 'Booked' | translate }}</span>
-          </div>
+            <span class="da-legend__item"><span class="da-legend__swatch available"></span>{{ 'Available' | translate }}</span>          </div>
         </div>
 
         <!-- Heading -->
         <div class="da-heading">
           <h6 class="mb-1" data-test-id="scheduleTitle">{{ scheduleTitle | translate }}</h6>
           <p class="mb-0 da-subtitle" data-test-id="scheduleSubtitle">{{ subtitle }}</p>
-        </div>
-
-        <!-- Summary counts -->
-        <div class="da-summary" *ngIf="summary && !loading && !error && rows.length" data-test-id="availabilitySummary">
-          <div class="da-summary__item">
-            <span class="da-summary__value">{{ summary.doctors }}</span>
-            <span class="da-summary__label">{{ 'Doctors' | translate }}</span>
-          </div>
-          <div class="da-summary__item">
-            <span class="da-summary__value">{{ summary.totalSlots }}</span>
-            <span class="da-summary__label">{{ 'Total slots' | translate }}</span>
-          </div>
-          <div class="da-summary__item booked">
-            <span class="da-summary__value">{{ summary.bookedSlots }}</span>
-            <span class="da-summary__label">{{ 'Booked' | translate }}</span>
-          </div>
-          <div class="da-summary__item available">
-            <span class="da-summary__value">{{ summary.availableSlots }}</span>
-            <span class="da-summary__label">{{ 'Available' | translate }}</span>
-          </div>
         </div>
 
         <!-- Loading -->
@@ -89,12 +67,6 @@
                   <div class="da-doctor__info">
                     <span class="da-doctor__name" [title]="row.doctor.drName">{{ row.doctor.drName }}</span>
                     <span class="da-doctor__meta">{{ row.rangeText }}</span>
-                    <button type="button" class="da-doctor__booked" *ngIf="row.doctor.bookedSlots"
-                      (click)="toggleExpanded(row)" [attr.aria-expanded]="expanded.has(row.doctor.userUuid)"
-                      [attr.data-test-id]="'btnToggleBookings' + i">
-                      {{ row.doctor.bookedSlots }} {{ (row.doctor.bookedSlots === 1 ? 'appointment' : 'appointments') | translate }}
-                      <mat-icon>{{ expanded.has(row.doctor.userUuid) ? 'expand_less' : 'expand_more' }}</mat-icon>
-                    </button>
                   </div>
                 </div>
 
@@ -103,20 +75,7 @@
                   <div class="da-bar" *ngFor="let bar of row.bars" [style.left.%]="bar.left" [style.width.%]="bar.width"
                     [matTooltip]="bar.label">
                     <span class="da-bar__label">{{ bar.label }}</span>
-                  </div>
-                  <div class="da-booking" *ngFor="let b of row.bookings" [style.left.%]="b.left" [style.width.%]="b.width"
-                    [matTooltip]="b.label" matTooltipPosition="above"></div>
-                </div>
-              </div>
-
-              <!-- Booked appointments of this doctor -->
-              <div class="da-bookings" *ngIf="expanded.has(row.doctor.userUuid)" [attr.data-test-id]="'listBookings' + i">
-                <div class="da-bookings__item" *ngFor="let a of row.doctor.appointments">
-                  <span class="da-bookings__time">{{ a.slotTime }}</span>
-                  <span class="da-bookings__name">{{ a.patientName }}</span>
-                  <span class="da-bookings__id" *ngIf="a.openMrsId">{{ a.openMrsId }}</span>
-                  <span class="da-bookings__spec" *ngIf="a.speciality">{{ a.speciality }}</span>
-                </div>
+                  </div>                </div>
               </div>
             </ng-container>
           </div>

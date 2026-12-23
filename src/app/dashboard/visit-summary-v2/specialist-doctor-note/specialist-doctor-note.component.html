@@ -425,11 +425,12 @@
   </div>
 </section>
 
+<!-- Turn (as the old visit summary): visit ended after sharing -> only View Prescription -->
 <div class="vs2-share-row">
-  <button class="vs2-btn-primary" (click)="sharePrescription()">
+  <button class="vs2-btn-primary" *ngIf="!(layout.enabled && visitEnded)" (click)="sharePrescription()">
     {{ prescriptionShared ? 'Update Prescription' : 'Share Prescription' }}
   </button>
-  <button class="vs2-btn-primary" *ngIf="isNasBrand && prescriptionShared" (click)="viewPrescription()" data-test-id="btnViewPrescription">
+  <button class="vs2-btn-primary" *ngIf="(isNasBrand || layout.enabled) && prescriptionShared" (click)="viewPrescription()" data-test-id="btnViewPrescription">
     View Prescription
   </button>
 </div>
