@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper.service';
+import { environment } from 'src/environments/environment';
 import { VisitSummaryV2Service, CurrentVisitData } from './visit-summary-v2.service';
 
 describe('VisitSummaryV2Service - visit note doctor', () => {
@@ -121,6 +122,63 @@ describe('VisitSummaryV2Service - Kaleyra call', () => {
 
     expect(started).toEqual([]);
     expect(toastr.error).toHaveBeenCalled();
+  });
+});
+
+describe('VisitSummaryV2Service - Sakshama mock call and standalone recording', () => {
+  const visit: any = { uuid: 'visit-1', patient: { uuid: 'patient-1' }, location: { display: 'Clinic' } };
+  let providerService: any;
+  let toastr: any;
+  let service: VisitSummaryV2Service;
+  let started: any[];
+  let standalone: any[];
+  let savedList: any;
+
+  beforeEach(() => {
+    savedList = (environment as any).featureList;
+    localStorage.setItem('provider', JSON.stringify({ uuid: 'doc-1', attributes: [] }));
+    localStorage.setItem('patientVisitProvider', JSON.stringify({ provider: { uuid: 'chw-1' } }));
+    providerService = { kaleyraClick2Call: jasmine.createSpy('kaleyraClick2Call').and.returnValue(of({})) };
+    toastr = jasmine.createSpyObj('ToastrService', ['success', 'error', 'info']);
+    service = new VisitSummaryV2Service(
+      {} as any, {} as any, {} as any, {} as any, {} as any,
+      { userId: 'user-1' } as any, {} as any, {} as any, {} as any, providerService, {} as any, toastr, { logEvent: () => {} } as any
+    );
+    started = [];
+    standalone = [];
+    service.kaleyraCallStarted$.subscribe(c => started.push(c));
+    service.standaloneRecordingRequested$.subscribe(c => standalone.push(c));
+  });
+
+  afterEach(() => {
+    (environment as any).featureList = savedList;
+    localStorage.removeItem('provider');
+    localStorage.removeItem('patientVisitProvider');
+  });
+
+  it('kaleyra call is unchanged: missing phone numbers block it even with other flags on', () => {
+    (environment as any).featureList = ['sakshamaStudy'];
+    service.startKaleyraCall(visit, '');
+    expect(toastr.error).toHaveBeenCalled();
+    expect(providerService.kaleyraClick2Call).not.toHaveBeenCalled();
+    expect(started).toEqual([]);
+    expect(standalone).toEqual([]);
+  });
+
+  it('standalone recording emits a context built from visit, doctor and chw', () => {
+    service.startStandaloneRecording(visit);
+    expect(standalone).toEqual([{ visitUuid: 'visit-1', patientUuid: 'patient-1', doctorUuid: 'doc-1', chwUuid: 'chw-1' }]);
+  });
+
+  it('standalone recording tolerates missing cache and malformed visit', () => {
+    localStorage.removeItem('provider');
+    localStorage.removeItem('patientVisitProvider');
+    service.startStandaloneRecording({ uuid: 'visit-1' } as any);
+    expect(standalone).toEqual([{ visitUuid: 'visit-1', patientUuid: '', doctorUuid: '', chwUuid: '' }]);
+    service.startStandaloneRecording(null as any);
+    service.startStandaloneRecording({} as any);
+    expect(standalone.length).toBe(1);
+    expect(toastr.error).toHaveBeenCalledTimes(2);
   });
 });
 

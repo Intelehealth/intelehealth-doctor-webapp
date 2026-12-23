@@ -247,7 +247,7 @@
 
 </mat-expansion-panel>
 
-<mat-expansion-panel [expanded]="true" #panel4 hideToggle class="" data-test-id="matExpMedication">
+<mat-expansion-panel [class.sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" [expanded]="true" #panel4 hideToggle class="" data-test-id="matExpMedication">
   <mat-expansion-panel-header data-test-id="matExpHeaderMedication">
     <mat-panel-title data-test-id="matPanelTitleMedication">
       <div class="intel-accordion-title" data-test-id="divAccordionTitleMedication">
@@ -257,6 +257,7 @@
     </mat-panel-title>
     <mat-icon data-test-id="matIconMedicationToggle">{{ panel4.expanded ? "remove" : "add" }}</mat-icon>
   </mat-expansion-panel-header>
+<p class="text-muted px-3 pb-2 mb-0" *ngIf="sakshamaDiagnosisOnly">{{ 'Not required for this study' | translate }}</p>
 
   <ng-container *ngIf="hasAILLMEnabled" class="mt-2">
     <lib-aillmtx-medication [patientInfo]="patientInfo" [visit]="visit" (medicationSelected)="onAIMedicineSelected()"
@@ -377,7 +378,7 @@
 
 </mat-expansion-panel>
 
-<mat-expansion-panel [expanded]="true" #panel5 hideToggle class="overflow-show" *ngIf="isFeatureAvailable('advice')" data-test-id="matExpAdvice">
+<mat-expansion-panel [class.sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" [expanded]="true" #panel5 hideToggle class="overflow-show" *ngIf="isFeatureAvailable('advice')" data-test-id="matExpAdvice">
   <mat-expansion-panel-header data-test-id="matExpHeaderAdvice">
     <mat-panel-title data-test-id="matPanelTitleAdvice">
       <div class="intel-accordion-title" data-test-id="divAccordionTitleAdvice">
@@ -387,6 +388,7 @@
     </mat-panel-title>
     <mat-icon data-test-id="matIconAdviceToggle">{{ panel5.expanded ? "remove" : "add" }}</mat-icon>
   </mat-expansion-panel-header>
+<p class="text-muted px-3 pb-2 mb-0" *ngIf="sakshamaDiagnosisOnly">{{ 'Not required for this study' | translate }}</p>
 
   <!-- <ng-container *ngIf="hasAILLMEnabled" class="mt-2">
     <lib-aillmtx-advice [patientInfo]="patientInfo" [visit]="visit" (adviceSelected)="onAIAdviceSelected()"
@@ -438,7 +440,7 @@
 </mat-expansion-panel>
 
 
-<mat-expansion-panel [expanded]="true" #panel6 hideToggle class="overflow-show" data-test-id="matExpInvestigations">
+<mat-expansion-panel [class.sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" [expanded]="true" #panel6 hideToggle class="overflow-show" data-test-id="matExpInvestigations">
   <mat-expansion-panel-header data-test-id="matExpHeaderInvestigations">
     <mat-panel-title data-test-id="matPanelTitleInvestigations">
       <div class="intel-accordion-title" data-test-id="divAccordionTitleInvestigations">
@@ -448,6 +450,7 @@
     </mat-panel-title>
     <mat-icon data-test-id="matIconInvestigationsToggle">{{ panel6.expanded ? "remove" : "add" }}</mat-icon>
   </mat-expansion-panel-header>
+<p class="text-muted px-3 pb-2 mb-0" *ngIf="sakshamaDiagnosisOnly">{{ 'Not required for this study' | translate }}</p>
   <!-- Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations -->
   <app-mobilab-test
     *ngIf="appConfigService?.mobilab_section; else investigationsBody"
@@ -516,11 +519,11 @@
   </ng-template>
 </mat-expansion-panel>
 
-<app-referral-consent *ngIf="referralConsentForm && appConfigService?.namco_referral_section" [referralConsentForm]="referralConsentForm"
+<app-referral-consent [class.sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" *ngIf="referralConsentForm && appConfigService?.namco_referral_section" [referralConsentForm]="referralConsentForm"
   [isVisitNoteProvider]="isVisitNoteProvider" [visitEnded]="visitEnded" [isMCCUser]="isMCCUser">
 </app-referral-consent>
 
-<mat-expansion-panel [expanded]="true" #panel7 hideToggle class="overflow-show"
+<mat-expansion-panel [class.sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" [expanded]="true" #panel7 hideToggle class="overflow-show"
   *ngIf="!appConfigService?.namco_referral_section || referralConsentForm?.value?.decision !== 'No referral'" data-test-id="matExpReferral">
 
   <mat-expansion-panel-header data-test-id="matExpHeaderReferral">
@@ -535,6 +538,7 @@
     </mat-panel-title>
     <mat-icon data-test-id="matIconReferralToggle">{{ panel7.expanded ? "remove" : "add" }}</mat-icon>
   </mat-expansion-panel-header>
+<p class="text-muted px-3 pb-2 mb-0" *ngIf="sakshamaDiagnosisOnly">{{ 'Not required for this study' | translate }}</p>
   <!-- <ng-container *ngIf="hasAILLMEnabled" class="mt-2">
     <lib-aillmtx-referral [patientInfo]="patientInfo" [visit]="visit" (referralSelected)="onAIReferralSelected()"
       [existingReferral]="existingReferral" [diagnosisName]="diagnosisName"></lib-aillmtx-referral>
@@ -663,7 +667,7 @@
   </form>
 </mat-expansion-panel>
 
-<mat-expansion-panel [expanded]="true" #panel8 hideToggle *ngIf="isFeatureAvailable('visitFollowUp')" data-test-id="matExpFollowup">
+<mat-expansion-panel [class.sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" [expanded]="true" #panel8 hideToggle *ngIf="isFeatureAvailable('visitFollowUp')" data-test-id="matExpFollowup">
   <mat-expansion-panel-header data-test-id="matExpHeaderFollowup">
     <mat-panel-title data-test-id="matPanelTitleFollowup">
       <div class="intel-accordion-title" data-test-id="divAccordionTitleFollowup">
@@ -673,6 +677,7 @@
     </mat-panel-title>
     <mat-icon data-test-id="matIconFollowupToggle">{{ panel8.expanded ? "remove" : "add" }}</mat-icon>
   </mat-expansion-panel-header>
+<p class="text-muted px-3 pb-2 mb-0" *ngIf="sakshamaDiagnosisOnly">{{ 'Not required for this study' | translate }}</p>
 
   <!-- <ng-container *ngIf="hasAILLMEnabled" class="mt-2">
     <lib-aillmtx-followup [patientInfo]="patientInfo" [visit]="visit" (followUpSelected)="onAIFollowUpSelected()"

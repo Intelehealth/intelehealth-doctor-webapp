@@ -1,0 +1,77 @@
+<ng-container *ngIf="enabled">
+
+  <mat-expansion-panel *ngIf="layout === 'panel'" [expanded]="true" #imgPanel hideToggle class="bg-gray"
+    data-test-id="expPrescriptionImage">
+    <mat-expansion-panel-header data-test-id="expHeaderPrescriptionImage">
+      <mat-panel-title>
+        <div class="intel-accordion-title">
+          <img src="assets/svgs/additional-documents.svg" alt="" width="44px" />
+          <h6 class="mb-0 ml-2">{{ 'Prescription Image' | translate }}</h6>
+        </div>
+      </mat-panel-title>
+      <mat-icon>{{ imgPanel.expanded ? 'remove' : 'add' }}</mat-icon>
+    </mat-expansion-panel-header>
+    <div class="row mb-3">
+      <div class="col-sm-12">
+        <ng-container *ngTemplateOutlet="body"></ng-container>
+      </div>
+    </div>
+  </mat-expansion-panel>
+
+  <section *ngIf="layout === 'section'" id="section-dn-prescription-image" class="vs2-section-card">
+    <div class="vs2-section-title vs2-section-toggle" (click)="collapsed = !collapsed">
+      <img class="vs2-section-icon-img" src="assets/svgs/doctor-additional-documents.svg" alt="" />
+      <span>{{ 'Prescription Image' | translate }}</span>
+      <mat-icon class="vs2-chevron">{{ collapsed ? 'expand_more' : 'expand_less' }}</mat-icon>
+    </div>
+    <div class="vs2-divider"></div>
+    <div class="vs2-section-body" *ngIf="!collapsed">
+      <ng-container *ngTemplateOutlet="body"></ng-container>
+    </div>
+  </section>
+
+  <div *ngIf="layout === 'plain'" class="rxi-plain">
+    <h6 class="list-header mt-3 mb-2">{{ 'Prescription Image' | translate }}</h6>
+    <ng-container *ngTemplateOutlet="body"></ng-container>
+  </div>
+
+</ng-container>
+
+<ng-template #body>
+  <div class="rxi-list" *ngIf="images.length">
+    <div class="rxi-item" *ngFor="let i of images">
+      <div class="rxi-content">
+        <a *ngIf="i.url" [href]="i.url" target="_blank" rel="noopener" data-test-id="linkPrescriptionImage">
+          <img class="rxi-thumb" [src]="i.url" [alt]="i.fileName" />
+        </a>
+        <span class="rxi-placeholder" *ngIf="!i.url">{{ (i.failed ? 'Unable to load image' : 'Loading...') | translate }}</span>
+        <span class="rxi-name">{{ i.fileName }}</span>
+      </div>
+      <button type="button" class="rxi-delete" *ngIf="canEdit" (click)="delete(i)"
+        [attr.aria-label]="'Delete' | translate" data-test-id="btnDeletePrescriptionImage">
+        <img src="assets/svgs/x.svg" alt="" />
+      </button>
+    </div>
+  </div>
+
+  <div class="rxi-upload" *ngIf="canEdit">
+    <label class="rxi-dropzone" [class.uploading]="isUploading">
+      <mat-icon>{{ isUploading ? 'hourglass_top' : 'cloud_upload' }}</mat-icon>
+      <span *ngIf="!selectedFile">{{ (isUploading ? 'Uploading...' : 'Choose image (JPG, JPEG, PNG, max 5MB)') | translate }}</span>
+      <span *ngIf="selectedFile" class="rxi-selected">{{ selectedFile.name }}</span>
+      <input type="file" class="rxi-input" [accept]="accept" (change)="onFileSelected($event)"
+        [disabled]="isUploading" data-test-id="inputPrescriptionImageFile" />
+    </label>
+    <div class="rxi-actions" *ngIf="selectedFile">
+      <button type="button" class="abdm-btn abdm-btn-secondary" (click)="clearSelection()" [disabled]="isUploading">
+        {{ 'Clear' | translate }}
+      </button>
+      <button type="button" class="abdm-btn abdm-btn-primary" (click)="upload()" [disabled]="isUploading"
+        data-test-id="btnUploadPrescriptionImage">
+        {{ 'Upload' | translate }}
+      </button>
+    </div>
+  </div>
+
+  <div class="rxi-empty" *ngIf="!images.length && !canEdit">{{ 'No prescription image available' | translate }}</div>
+</ng-template>

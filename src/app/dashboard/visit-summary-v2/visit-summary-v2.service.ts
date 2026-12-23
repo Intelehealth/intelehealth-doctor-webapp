@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { EMPTY, forkJoin, Observable, of, Subject } from 'rxjs';
+import { BehaviorSubject, EMPTY, forkJoin, Observable, of, Subject } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { tap } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
@@ -125,6 +125,32 @@ export class VisitSummaryV2Service {
 
   /** MCC users don't get the Kaleyra call button, as in the old Visit Summary. */
   readonly kaleyraCallStarted$ = new Subject<KaleyraCallContext>();
+  readonly standaloneRecordingRequested$ = new Subject<KaleyraCallContext>();
+  readonly recordingActive$ = new BehaviorSubject<boolean>(false);
+
+  buildRecordingContext(visit: VisitModel): KaleyraCallContext | null {
+    if (!visit?.uuid) {
+      console.warn('recording context: visit uuid missing');
+      return null;
+    }
+    const provider = getCacheData(true, doctorDetails.PROVIDER);
+    const nurseUuid = getCacheData(true, visitTypes.PATIENT_VISIT_PROVIDER)?.provider?.uuid || '';
+    return {
+      visitUuid: visit.uuid,
+      patientUuid: visit.patient?.uuid || '',
+      doctorUuid: provider?.uuid || '',
+      chwUuid: nurseUuid
+    };
+  }
+
+  startStandaloneRecording(visit: VisitModel): void {
+    const context = this.buildRecordingContext(visit);
+    if (!context) {
+      this.toastr.error('Visit ID is not available');
+      return;
+    }
+    this.standaloneRecordingRequested$.next(context);
+  }
 
   isMCCUser(): boolean {
     return !!this.rolesService.getRole('ORGANIZATIONAL:MCC');

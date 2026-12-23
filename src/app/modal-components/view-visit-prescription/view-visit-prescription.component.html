@@ -836,6 +836,10 @@
           </div>
         </div>
 
+        <div class="col-md-12 px-3 mb-3" *ngIf="prescriptionImageEnabled && visit?.uuid && visit?.patient?.uuid">
+          <app-prescription-image layout="plain" [patientUuid]="visit?.patient?.uuid" [visitUuid]="visit?.uuid" [readonly]="true"></app-prescription-image>
+        </div>
+
         <div class="col-md-12 px-3 mb-3" *ngIf="isFeatureAvailable('visitFollowUp')">
           <div class="data-section">
             <div class="data-section-title">

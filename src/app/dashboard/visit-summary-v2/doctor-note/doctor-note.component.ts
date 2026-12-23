@@ -8,7 +8,8 @@ import { AbdmService } from 'src/app/abdm/abdm.service';
 import { AbdmDoctorDocumentsComponent } from 'src/app/abdm/doctor-documents/doctor-documents.component';
 import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
 import { environment } from 'src/environments/environment';
-import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
+import { isVoiceTranscriptEnabled, stripAiNotePrefix } from 'src/app/utils/voice-transcript';
+import { isSakshamaStudyOn } from 'src/app/utils/sakshama-flags';
 import { getCacheData, isFeaturePresent, isNamcoDoctor } from 'src/app/utils/utility-functions';
 import { FOLLOW_UP_TYPE_TELEMEDICINE, FOLLOW_UP_TYPES } from '../specialist-doctor-note/specialist-doctor-note.constants';
 import { PatientModel, VisitModel } from 'src/app/model/model';
@@ -55,10 +56,15 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   @Input() patientInfo!: PatientModel;
   @Input() visitCompleted = false;
   @Input() visitReferred = false;
+  @Input() isVisitNoteProvider = false;
 
   /** Kaleyra call to the visit's health worker — hidden for MCC users, as in the old Visit Summary. */
   hwPhoneNo = '';
   readonly isMCCUser = this.v2Service.isMCCUser();
+  readonly sakshamaDiagnosisOnly = isSakshamaStudyOn();
+  readonly standaloneRecordingEnabled = isSakshamaStudyOn();
+  readonly recordingActive$ = this.v2Service.recordingActive$;
+  readonly prescriptionImageUploadEnabled = isSakshamaStudyOn();
   /** "Connect with patient" (call / WhatsApp the patient) isn't used in the NAS project. */
   readonly connectWithPatientEnabled = environment.brandName !== 'NAS';
 
@@ -266,6 +272,20 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
 
   get whatsAppLink(): string | null {
     return this.v2Service.whatsAppLink(this.patientPhoneNo);
+  }
+
+  get canStartStandaloneRecording(): boolean {
+    return this.standaloneRecordingEnabled
+      && !!this.isVisitNoteProvider
+      && !this.visitCompleted
+      && !this.visitReferred
+      && this.canWrite()
+      && isVoiceTranscriptEnabled(this.appConfigService, 'webapp');
+  }
+
+  startStandaloneRecording(): void {
+    if (!this.canStartStandaloneRecording) { return; }
+    this.v2Service.startStandaloneRecording(this.visit);
   }
 
   startKaleyraCall(): void {
@@ -1110,10 +1130,10 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
       this.coreService.showToast('warning', 'Diagnosis not added', 'Diagnosis Required', 'warning-diagnosis-required-toast');
       return;
     }
-    if (this.namcoReferral && !this.namcoReferral.validateForShare()) { return; }
-    const namcoReferral = this.namcoReferral?.confirmedNamcoReferral || null;
+    if (!this.sakshamaDiagnosisOnly && this.namcoReferral && !this.namcoReferral.validateForShare()) { return; }
+    const namcoReferral = this.sakshamaDiagnosisOnly ? null : (this.namcoReferral?.confirmedNamcoReferral || null);
     // Mobilab tests not booked yet: shown in the Share dialog, booked on its Confirm (one Confirm, like the NAMCO referral)
-    const mobilabBooking = this.mobilabEnabled ? this.mobilabService.pendingBooking(this.tests) : null;
+    const mobilabBooking = this.mobilabEnabled && !this.sakshamaDiagnosisOnly ? this.mobilabService.pendingBooking(this.tests) : null;
     // ABDM: popup opens only if ABDM M2 is on (abha_section + abdmM2 feature) and the patient has ABHA number + ABHA address;
     // otherwise (or on visit already completed / NAMCO referral) it emits [] and share continues.
     this.abdmService.resolveAbhaDetails(this.patientInfo, this.visit?.attributes);
