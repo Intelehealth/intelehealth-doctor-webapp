@@ -5,6 +5,7 @@ import { debounceTime, distinctUntilChanged, finalize, switchMap } from 'rxjs/op
 import { doctorDetails } from 'src/config/constant';
 import { environment } from 'src/environments/environment';
 import { getCacheData, isFeaturePresent } from 'src/app/utils/utility-functions';
+import { isSakshamaStudyOn } from 'src/app/utils/sakshama-flags';
 import { VisitModel } from 'src/app/model/model';
 import { CoreService } from 'src/app/services/core/core.service';
 import {
@@ -43,6 +44,7 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
   /** Kaleyra call to the visit's health worker — hidden for MCC users, as in the old Visit Summary. */
   hwPhoneNo = '';
   readonly isMCCUser = this.v2Service.isMCCUser();
+  readonly showHealthWorkerCall = !this.isMCCUser && !isSakshamaStudyOn();
   /** "Connect with patient" (call / WhatsApp the patient) isn't used in the NAS project. */
   readonly connectWithPatientEnabled = environment.brandName !== 'NAS';
 

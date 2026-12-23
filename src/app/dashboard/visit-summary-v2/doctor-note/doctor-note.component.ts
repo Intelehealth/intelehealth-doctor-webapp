@@ -62,6 +62,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   hwPhoneNo = '';
   readonly isMCCUser = this.v2Service.isMCCUser();
   readonly sakshamaDiagnosisOnly = isSakshamaStudyOn();
+  readonly showHealthWorkerCall = !this.isMCCUser && !this.sakshamaDiagnosisOnly;
   readonly standaloneRecordingEnabled = isSakshamaStudyOn();
   readonly recordingActive$ = this.v2Service.recordingActive$;
   readonly prescriptionImageUploadEnabled = isSakshamaStudyOn();
