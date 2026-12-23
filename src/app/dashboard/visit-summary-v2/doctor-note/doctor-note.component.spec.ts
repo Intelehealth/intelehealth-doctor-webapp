@@ -69,6 +69,7 @@ describe('DoctorNoteComponent Sakshama flags', () => {
   it('flags default off when the feature list has no sakshama entries', () => {
     const c = build(['advice']);
     expect(c.sakshamaDiagnosisOnly).toBeFalse();
+    expect(c.showHealthWorkerCall).toBeTrue();
     expect(c.standaloneRecordingEnabled).toBeFalse();
     expect(c.prescriptionImageUploadEnabled).toBeFalse();
   });
@@ -81,6 +82,7 @@ describe('DoctorNoteComponent Sakshama flags', () => {
 
   it('standalone recording is available when flag, provider, note, and transcription are on', () => {
     const c = build(['sakshamaStudy']);
+    expect(c.showHealthWorkerCall).toBeFalse();
     ready(c);
     expect(c.canStartStandaloneRecording).toBeTrue();
   });
