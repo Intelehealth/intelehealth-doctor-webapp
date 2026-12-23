@@ -1,7 +1,7 @@
-<section id="section-consultation" class="vs2-section-card">
+<section id="section-consultation" class="vs2-section-card" *ngIf="layout.showSection('consultation')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('consultation')">
     <img class="vs2-section-icon-img" src="assets/svgs/consultation-details.svg" alt="" />
-    <span>Consultation details</span>
+    <span>{{ layout.sectionTitle('consultation', 'Consultation details') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['consultation'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -15,10 +15,10 @@
   </div>
 </section>
 
-<section id="section-checkup" class="vs2-section-card">
+<section id="section-checkup" class="vs2-section-card" *ngIf="layout.showSection('checkup')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('checkup')">
     <img class="vs2-section-icon-img" src="assets/svgs/check-up-reason.svg" alt="" />
-    <span>Check-up reason</span>
+    <span>{{ layout.sectionTitle('checkup', 'Check-up reason') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['checkup'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -47,10 +47,10 @@
   </div>
 </section>
 
-<section id="section-vitals" class="vs2-section-card">
+<section id="section-vitals" class="vs2-section-card" *ngIf="layout.showSection('vitals')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('vitals')">
     <img class="vs2-section-icon-img" src="assets/svgs/vitals.svg" alt="" />
-    <span>Vitals</span>
+    <span>{{ layout.sectionTitle('vitals', 'Vitals') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['vitals'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -74,10 +74,10 @@
   </div>
 </section>
 
-<section id="section-diagnostics" class="vs2-section-card" *ngIf="diagnosticsEnabled">
+<section id="section-diagnostics" class="vs2-section-card" *ngIf="diagnosticsEnabled && layout.showSection('diagnostics')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('diagnostics')">
     <img class="vs2-section-icon-img" src="assets/svgs/diagnosis-green.svg" alt="" />
-    <span>Diagnostics</span>
+    <span>{{ layout.sectionTitle('diagnostics', 'Diagnostics') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['diagnostics'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -91,10 +91,10 @@
   </div>
 </section>
 
-<section id="section-history" class="vs2-section-card">
+<section id="section-history" class="vs2-section-card" *ngIf="layout.showSection('history')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('history')">
     <img class="vs2-section-icon-img" src="assets/svgs/medical-history.svg" alt="" />
-    <span>Medical history</span>
+    <span>{{ layout.sectionTitle('history', 'Medical history') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['history'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -117,10 +117,10 @@
   </div>
 </section>
 
-<section id="section-physical" class="vs2-section-card">
+<section id="section-physical" class="vs2-section-card" *ngIf="layout.showSection('physical')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('physical')">
     <img class="vs2-section-icon-img" src="assets/svgs/physical-examination.svg" alt="" />
-    <span>Physical examination</span>
+    <span>{{ layout.sectionTitle('physical', 'Physical examination') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['physical'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -152,10 +152,10 @@
   </div>
 </section>
 
-<section id="section-notes" class="vs2-section-card" *ngIf="additionalNotesEnabled">
+<section id="section-notes" class="vs2-section-card" *ngIf="additionalNotesEnabled && layout.showSection('notes')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('notes')">
     <img class="vs2-section-icon-img" src="assets/svgs/note-icon-green.svg" alt="" />
-    <span>Additional notes</span>
+    <span>{{ layout.sectionTitle('notes', 'Additional notes') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['notes'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -164,10 +164,10 @@
   </div>
 </section>
 
-<section id="section-documents" class="vs2-section-card">
+<section id="section-documents" class="vs2-section-card" *ngIf="layout.showSection('documents')">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('documents')">
     <img class="vs2-section-icon-img" src="assets/svgs/additional-documents.svg" alt="" />
-    <span>Additional documents</span>
+    <span>{{ layout.sectionTitle('documents', 'Additional documents') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['documents'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
@@ -190,7 +190,7 @@
 <section id="section-refer" class="vs2-section-card" *ngIf="referToSpecialistEnabled; else startVisitNoteCard">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('refer')">
     <img class="vs2-section-icon-img" src="assets/svgs/refer-to-specialist.svg" alt="" />
-    <span>Refer to specialist</span>
+    <span>{{ layout.sectionTitle('refer', 'Refer to specialist') }}</span>
     <mat-icon class="vs2-chevron">{{ collapsed['refer'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>

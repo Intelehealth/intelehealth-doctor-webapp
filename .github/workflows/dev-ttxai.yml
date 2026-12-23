@@ -1,4 +1,4 @@
-name: Deploy Webapp Unilateral
+name: Deploy Webapp dev and ttxai
 on:
   workflow_dispatch:
     inputs:
@@ -9,14 +9,11 @@ on:
         options:
           - all
           - dev
-          - turn
           - ttxai
-          - testturn
-          - pathqa
   push:
     branches:
       - development_master
- 
+
 jobs:
   set-matrix:
     runs-on: ubuntu-latest
@@ -29,13 +26,12 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.target }}" != "all" ]; then
             echo "targets=[\"${{ inputs.target }}\"]" >> "$GITHUB_OUTPUT"
           else
-            echo 'targets=["dev","turn","ttxai","testturn","pathqa"]' >> "$GITHUB_OUTPUT"
+            echo 'targets=["dev","ttxai"]' >> "$GITHUB_OUTPUT"
           fi
- 
+
   build-and-deploy:
     needs: set-matrix
-    # pathqa is an ARM64 server -> build natively on GitHub's ARM runner (no slow QEMU emulation)
-    runs-on: ${{ matrix.target == 'pathqa' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -46,28 +42,17 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
- 
+
       - name: Resolve deploy host and platform
         id: resolve
         run: |
-          # Default platform for all x86 servers
           PLATFORM="linux/amd64"
           case "${{ matrix.target }}" in
             dev)
               echo "host=${{ secrets.DEV_HOST }}" >> "$GITHUB_OUTPUT"
               ;;
-            turn)
-              echo "host=${{ secrets.TURN_HOST }}" >> "$GITHUB_OUTPUT"
-              ;;
             ttxai)
               echo "host=${{ secrets.TTXAI_HOST }}" >> "$GITHUB_OUTPUT"
-              ;;
-            testturn)
-              echo "host=${{ secrets.TESTTURN_HOST }}" >> "$GITHUB_OUTPUT"
-              ;;
-            pathqa)
-              echo "host=${{ secrets.PATHQA_HOST }}" >> "$GITHUB_OUTPUT"
-              PLATFORM="linux/arm64"
               ;;
             *)
               echo "Unknown matrix target: ${{ matrix.target }}" >&2
@@ -130,7 +115,7 @@ jobs:
             .
           docker image inspect intelehealth-webapp:latest --format 'Built image arch: {{.Os}}/{{.Architecture}}'
           docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
- 
+
       - name: Upload Image to Server
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -139,7 +124,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           source: "webapp_image.tar.gz"
           target: "/home/ubuntu/deploy/webapp/"
- 
+
       - name: Deploy Container
         uses: appleboy/ssh-action@v1.0.3
         with:

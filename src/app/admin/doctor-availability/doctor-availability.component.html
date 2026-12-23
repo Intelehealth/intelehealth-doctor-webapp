@@ -1,0 +1,87 @@
+<div class="container-fluid" data-test-id="doctorAvailabilityPage">
+  <div class="row mt-3">
+    <div class="col-md-12 p-0">
+      <div class="card intel-card da-card">
+
+        <!-- Toolbar: Today / Tomorrow toggle and legend -->
+        <div class="da-toolbar">
+          <div class="da-toggle" role="tablist" data-test-id="toggleAvailabilityDay">
+            <button type="button" role="tab" class="da-toggle__btn" [class.active]="selectedDay === 'today'"
+              [attr.aria-selected]="selectedDay === 'today'" (click)="selectDay('today')" data-test-id="btnToday">
+              {{ 'Today' | translate }}
+            </button>
+            <button type="button" role="tab" class="da-toggle__btn" [class.active]="selectedDay === 'tomorrow'"
+              [attr.aria-selected]="selectedDay === 'tomorrow'" (click)="selectDay('tomorrow')" data-test-id="btnTomorrow">
+              {{ 'Tomorrow' | translate }}
+            </button>
+          </div>
+
+          <div class="da-legend" data-test-id="availabilityLegend">
+            <span class="da-legend__item"><span class="da-legend__swatch available"></span>{{ 'Available' | translate }}</span>          </div>
+        </div>
+
+        <!-- Heading -->
+        <div class="da-heading">
+          <h6 class="mb-1" data-test-id="scheduleTitle">{{ scheduleTitle | translate }}</h6>
+          <p class="mb-0 da-subtitle" data-test-id="scheduleSubtitle">{{ subtitle }}</p>
+        </div>
+
+        <!-- Loading -->
+        <div class="da-state" *ngIf="loading" data-test-id="availabilityLoading">
+          <mat-spinner diameter="36"></mat-spinner>
+          <p class="mt-3 mb-0">{{ 'Loading doctor availability...' | translate }}</p>
+        </div>
+
+        <!-- Error -->
+        <div class="da-state error" *ngIf="!loading && error" data-test-id="availabilityError">
+          <p class="mb-3">{{ error | translate }}</p>
+          <button type="button" class="btn da-retry" (click)="load()" data-test-id="btnRetryAvailability">
+            {{ 'Retry' | translate }}
+          </button>
+        </div>
+
+        <!-- Empty -->
+        <div class="da-state" *ngIf="!loading && !error && !rows.length" data-test-id="availabilityEmpty">
+          <img src="assets/svgs/menu-calendar-circle.svg" alt="" width="48">
+          <p class="mt-3 mb-0">
+            {{ (selectedDay === 'tomorrow' ? 'No doctors are scheduled for tomorrow.' : 'No doctors are scheduled for today.') | translate }}
+          </p>
+        </div>
+
+        <!-- Timeline -->
+        <div class="da-scroll" *ngIf="!loading && !error && rows.length">
+          <div class="da-grid" data-test-id="availabilityGrid">
+
+            <div class="da-row da-row--head">
+              <div class="da-doctor da-doctor--head">{{ 'Doctor' | translate | uppercase }}</div>
+              <div class="da-track da-track--head">
+                <span class="da-hour" *ngFor="let h of hours; let last = last" [class.last]="last"
+                  [style.left.%]="hourPosition(h)">{{ h }}</span>
+              </div>
+            </div>
+
+            <ng-container *ngFor="let row of rows; trackBy: trackByDoctor; let i = index">
+              <div class="da-row" [attr.data-test-id]="'rowDoctor' + i">
+                <div class="da-doctor">
+                  <span class="da-avatar">{{ row.initials }}</span>
+                  <div class="da-doctor__info">
+                    <span class="da-doctor__name" [title]="row.doctor.drName">{{ row.doctor.drName }}</span>
+                    <span class="da-doctor__meta">{{ row.rangeText }}</span>
+                  </div>
+                </div>
+
+                <div class="da-track">
+                  <span class="da-gridline" *ngFor="let h of hours" [style.left.%]="hourPosition(h)"></span>
+                  <div class="da-bar" *ngFor="let bar of row.bars" [style.left.%]="bar.left" [style.width.%]="bar.width"
+                    [matTooltip]="bar.label">
+                    <span class="da-bar__label">{{ bar.label }}</span>
+                  </div>                </div>
+              </div>
+            </ng-container>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>

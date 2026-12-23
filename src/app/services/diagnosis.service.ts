@@ -135,6 +135,11 @@ export class DiagnosisService {
     return this.http.post(url, payload);
   }
 
+  removeManualDiagnosis(visitUuid: string, names: string[]): Observable<any> {
+    const url = `${environment.mindmapURL}/ddx/manual/remove`;
+    return this.http.post(url, { visitUuid, diagnoses: names });
+  }
+
   /**
   * Save manual treatment/medication to TTx API
   * @param {any} payload - Treatment payload with visitUuid, medications, and ai_assisted

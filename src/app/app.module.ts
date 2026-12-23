@@ -147,6 +147,7 @@ registerLocaleData(localeEn);
         `${environment.mindmapURL}/appointment/getScheduledMonths`,
         `${environment.mindmapURL}/mindmap/getNotificationStatus`,
         `${environment.mindmapURL}/appointment/getUserSlots`,
+        `${environment.mindmapURL}/turn-appointment/getDoctorAvailability`,
         `${environment.mindmapURL}/openmrs/getPriorityVisits`,
         `${environment.mindmapURL}/openmrs/getAwaitingVisits`,
         `${environment.mindmapURL}/openmrs/getInProgressVisits`,
