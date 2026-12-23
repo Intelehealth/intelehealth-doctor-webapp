@@ -1,5 +1,14 @@
 <div class="vs2-page" [class.vs2-page-has-ncd]="!!ncdScreening">
 
+  <!-- Turn only: appointment countdown banner (as the old visit summary) -->
+  <div class="vs2-appointment-banner" *ngIf="showAppointmentBanner" data-test-id="appointmentBanner">
+    <h6>Appointment starts in</h6>
+    <p>
+      <img src="assets/svgs/clock-green.svg" alt="" data-test-id="clockIcon" />
+      {{ appointmentStartsIn }}
+    </p>
+  </div>
+
   <app-patient-header-card *ngIf="patient" [patient]="patient"></app-patient-header-card>
 
   <div class="vs2-in-progress-banner" *ngIf="showVisitInProgressBanner" data-test-id="visitInProgressBanner">

@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { PatientModel, VisitModel } from 'src/app/model/model';
 import { doctorDetails, languages, visitTypes } from 'src/config/constant';
 import { TranslateService } from '@ngx-translate/core';
-import { deleteCacheData, getCacheData, isFeaturePresent, isNamcoDoctor, setCacheData } from 'src/app/utils/utility-functions';
+import { checkIfDateOldThanOneDay, deleteCacheData, getCacheData, isFeaturePresent, isNamcoDoctor, setCacheData } from 'src/app/utils/utility-functions';
 import { ABDM_M2_FEATURE } from 'src/app/abdm/abdm.constants';
 import { CoreService } from 'src/app/services/core/core.service';
 import { AppConfigService } from 'src/app/services/app-config.service';
@@ -157,11 +157,23 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
 
   patientModel!: PatientModel;
   clinicName = '';
+  /** Appointment slot time of this visit ('' = none). */
+  appointmentDate = '';
   visitEnded = false;
   visitReferred = false;
   isVisitNoteProvider = false;
   visitNoteDoctorName = '';
   isMCCUser = false;
+
+  /** Turn only (AP2.0 sheet 1.3): "Appointment starts in" banner above the patient card, as the old page. */
+  get showAppointmentBanner(): boolean {
+    return !!this.appointmentDate && !!this.appConfigService?.isTurnServerEnabled;
+  }
+
+  /** Same text as the old page: time left, or "Due : <date time>" once the slot time has passed. */
+  get appointmentStartsIn(): string {
+    return checkIfDateOldThanOneDay(this.appointmentDate);
+  }
 
   get showVisitInProgressBanner(): boolean {
     return this.visitSummaryService.isVisitInProgressWithAnotherDoctor({
@@ -414,6 +426,7 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
     this.patientModel = data.patientModel;
     this.clinicName = data.clinicName;
     this.visitEnded = data.visitEnded;
+    this.appointmentDate = data.appointmentDate || '';
     this.visitReferred = data.visitReferred;
     this.isVisitNoteProvider = !!this.providerUuid && data.visitNoteProviderUuids.includes(this.providerUuid);
     this.visitNoteDoctorName = data.visitNoteDoctorName;

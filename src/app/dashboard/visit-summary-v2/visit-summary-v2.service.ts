@@ -76,6 +76,8 @@ export interface CurrentVisitData {
   patient: Patient;
   patientModel: PatientModel;
   clinicName: string;
+  /** Appointment slot time (slotJsDate) of this visit, '' when it has none. */
+  appointmentDate?: string;
   visitEnded: boolean;
   visitReferred: boolean;
   visitCompleted: boolean;
@@ -1000,9 +1002,17 @@ export class VisitSummaryV2Service {
     return this.conceptAnswers(conceptIds.conceptInvestigationsTest);
   }
 
+  /**
+  * Letters needed before the Medication / Advice / Investigations search shows options.
+  * Turn: from the first letter, as the old Visit Summary. Other servers: the v2 default.
+  */
+  searchMinLength(defaultMin: number): number {
+    return this.appConfigService.isTurnServerEnabled ? 1 : defaultMin;
+  }
+
   searchOptions(options: string[], term: string): string[] {
     const query = (term || '').trim().toLowerCase();
-    if (query.length < ADVICE_SEARCH_MIN_LENGTH) { return []; }
+    if (query.length < this.searchMinLength(ADVICE_SEARCH_MIN_LENGTH)) { return []; }
     const starts = options.filter(o => o.toLowerCase().startsWith(query));
     const contains = options.filter(o => !o.toLowerCase().startsWith(query) && o.toLowerCase().includes(query));
     const results = [...starts, ...contains].slice(0, ADVICE_SEARCH_MAX_RESULTS);
@@ -1481,6 +1491,7 @@ export class VisitSummaryV2Service {
       patient: this.buildPatient(patient, vitals, patientHistory),
       patientModel: patient,
       clinicName,
+      appointmentDate: appointment?.data?.slotJsDate || '',
       // Turn: the exit survey holds the patient's WhatsApp feedback (saved before the doctor
       // shares), so only stopDatetime means the visit ended.
       visitEnded: environment.isTurnServer

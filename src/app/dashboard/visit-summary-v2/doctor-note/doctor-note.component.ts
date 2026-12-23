@@ -681,7 +681,8 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   onMedicineSearch(term: string): void {
     this.medicineSearchTerm = term;
     const query = (term || '').trim().toLowerCase();
-    if (query.length < MEDICINE_SEARCH_MIN_LENGTH) {
+    // Turn Server on (admin config): search from 1 letter, as the old page. Otherwise unchanged (2).
+    if (query.length < this.v2Service.searchMinLength(MEDICINE_SEARCH_MIN_LENGTH)) {
       this.medicineResults = [];
       return;
     }
@@ -852,7 +853,7 @@ export class DoctorNoteComponent implements OnChanges, OnInit {
   onAdviceSearch(term: string): void {
     this.adviceSearchTerm = term;
     const query = (term || '').trim().toLowerCase();
-    if (query.length < ADVICE_SEARCH_MIN_LENGTH) {
+    if (query.length < this.v2Service.searchMinLength(ADVICE_SEARCH_MIN_LENGTH)) {
       this.adviceResults = [];
       return;
     }

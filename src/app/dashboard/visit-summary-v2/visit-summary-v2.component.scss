@@ -357,6 +357,33 @@ app-past-visits {
   }
 }
 
+// Turn only: "Appointment starts in" banner above the patient card (same look as the old visit summary).
+.vs2-appointment-banner {
+  flex: 0 0 auto;
+  margin-bottom: 16px;
+  background: #E6FFF3;
+  border-radius: 12px;
+  padding: 16px 24px;
+
+  h6 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    line-height: 150%;
+    font-weight: bold;
+    color: var(--color-darkestBlue);
+  }
+
+  p {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 16px;
+    line-height: 150%;
+    color: var(--color-green);
+  }
+}
+
 // Attached flush to the bottom of the patient header card, same inset/background.
 .vs2-in-progress-banner {
   flex: 0 0 auto;
