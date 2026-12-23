@@ -1,13 +1,23 @@
 name: Nasstaging-new
+
 on:
   push:
     branches:
       - staging_master
-  workflow_dispatch:  # Allows manual trigger
-  
+  workflow_dispatch: # Allows manual trigger
+
+permissions:
+  contents: read
+
+# Only one deploy at a time; a newer one waits for the current one to finish
+concurrency:
+  group: nasstaging-new
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # Stops a hung deploy from holding a runner for hours
 
     steps:
       - name: Checkout Code
@@ -15,22 +25,29 @@ jobs:
 
       # STEP 1: Fetch the .env from the server to use during the build
       - name: Download .env via Native SCP
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          REMOTE_USER: ${{ secrets.REMOTE_USER }}
+          REMOTE_HOST: ${{ secrets.NASSTAGINGNEW_HOST }}
         run: |
-          # Create the .ssh directory and add the private key
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 700 ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          
+
           # Add the server to known_hosts to prevent interactive prompts
-          ssh-keyscan -H ${{ secrets.NASSTAGINGNEW_HOST }} >> ~/.ssh/known_hosts
-          
-          # Execute the download
-          scp -i ~/.ssh/id_rsa ${{ secrets.REMOTE_USER }}@${{ secrets.NASSTAGINGNEW_HOST }}:/home/ubuntu/deploy/webapp/.env .env
+          ssh-keyscan -T 15 -H "$REMOTE_HOST" >> ~/.ssh/known_hosts
+
+          scp -i ~/.ssh/id_rsa -o BatchMode=yes -o ConnectTimeout=15 \
+            "$REMOTE_USER@$REMOTE_HOST:/home/ubuntu/deploy/webapp/.env" .env
+
+          # Fail here if the file is missing or empty
+          test -s .env
+
       # STEP 2: Build the Docker image (Dockerfile will now find the .env)
       - name: Build and Save Docker Image
         run: |
-          # Move the downloaded .env to the root if scp nested it
-          mv .env ./ || true 
+          set -o pipefail
           docker build -t intelehealth-webapp:latest .
           docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
 
@@ -52,18 +69,21 @@ jobs:
           username: ${{ secrets.REMOTE_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            cd /tmp
-            gunzip -c webapp_image.tar.gz | docker load
-            
+            # Stop at the first error, so a failed image load
+            # never takes down the running container
+            set -e
+
+            docker load -i /tmp/webapp_image.tar.gz
+
             docker stop webapp-container || true
             docker rm webapp-container || true
-            
-            # Note: We still mount the .env at runtime just in case 
-            # your Node server (SSR) or Docker entrypoint needs it.
+
+            # The .env is also passed at runtime in case the
+            # Node server (SSR) or Docker entrypoint needs it
             docker run -d \
               --name webapp-container \
               -p 81:80 \
               --env-file /home/ubuntu/deploy/webapp/.env \
               intelehealth-webapp:latest
-            
-         #   rm webapp_image.tar
+
+            rm -f /tmp/webapp_image.tar.gz

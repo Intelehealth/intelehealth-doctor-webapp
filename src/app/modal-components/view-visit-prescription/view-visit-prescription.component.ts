@@ -10,7 +10,7 @@ import * as pdfFonts from 'pdfmake/build/vfs_fonts';
 import { Observable, Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { conceptIds, doctorDetails, TESTING_FACILITIES, visitTypes, NCD_HIGHLIGHT } from 'src/config/constant';
-import { isNcdEligible } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
+import { isNcdEligible, isNcdScreeningEncounter } from 'src/app/dashboard/ncd-screening/ncd-screening.model';
 import { DiagnosisModel, DiagnosticName, DiagnosticUnit, EncounterModel, EncounterProviderModel, FollowUpDataModel, MedicineModel, ObsApiResponseModel, ObsModel, PatientHistoryModel, PatientIdentifierModel, PatientModel, PatientRegistrationFieldsModel, PatientVisitSection, PersonAttributeModel, ProviderAttributeModel, ReferralModel, StandardMedicineModel, TestModel, VisitAttributeModel, VisitModel, VitalModel } from 'src/app/model/model';
 (<any>pdfMake).vfs = pdfFonts.pdfMake.vfs;
 import { precription } from "../../utils/base64"
@@ -20,6 +20,7 @@ import { checkIsEnabled, placeAfter, VISIT_SECTIONS } from 'src/app/utils/visit-
 import { buildBpReadings, BpReading, isBpVital } from 'src/app/utils/bp-readings';
 import diagnostics from '../../core/data/diagnostics';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 
 @Component({
@@ -59,6 +60,7 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   tests: TestModel[] = [];
   /** Mobilab on and the patient NCD eligible: tests show as "Test" (Testing Facility | Test), like the visit summary. */
   mobilabTestEnabled = false;
+  hasNcdData = false;
   testRows: { facility: string; tests: string[] }[] = [];
   referrals: ReferralModel[] = [];
   followUp: FollowUpDataModel;
@@ -150,6 +152,7 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
       if (visit) {
         this.visit = visit;
         this.mobilabTestEnabled = !!this.appConfigService?.mobilab_section && isNcdEligible(visit.encounters);
+        this.hasNcdData = (visit.encounters || []).some(isNcdScreeningEncounter);
         this.checkVisitStatus(visit.encounters);
         this.visitService.patientInfo(visit.patient.uuid).subscribe((patient: PatientModel) => {
           if (patient) {
@@ -318,9 +321,9 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   }
 
   /** NCD BP readings; when present they replace the single SBP/DBP rows of the vitals list. */
-  /** NCD tests highlighted like Visit Summary V2: HbA1c and RBS, when the NCD feature is on. */
+  /** NCD tests highlighted like Visit Summary V2: HbA1c and RBS, on visits with NCD screening data. */
   isNcdHighlight(d: VitalModel): boolean {
-    return !!(this.appConfigService as any)?.ncd_section && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar');
+    return !!(this.appConfigService as any)?.ncd_section && this.hasNcdData && (d?.name === 'HbA1c' || d?.key === 'random_blood_sugar');
   }
 
   /** HbA1c and RBS (the NCD tests) are shown in bold. */
@@ -558,16 +561,16 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
           let followUpDate: string, followUpTime: any, followUpReason: any, wantFollowUp: string = 'No', followUpType: string;
           if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-            const result = obs.value.split(',').filter(Boolean);
-            const time = result.find((v: string) => v.includes('Time:'))?.split('Time:')?.[1]?.trim();
-            const remark = result.find((v: string) => v.includes('Remark:'))?.split('Remark:')?.[1]?.trim();
-            followUpDate = moment(result[0]).format('YYYY-MM-DD');
+            const parsed = parseFollowUpValue(obs.value);
+            const time = parsed.time;
+            const remark = parsed.reason;
+            followUpDate = moment(parsed.date).format('YYYY-MM-DD');
             followUpTime = time ? time : null;
             followUpReason = remark ? remark : null;
             wantFollowUp = 'Yes';
           }
           // Type: fragment can also be present on a 'No' follow-up obs, so parse it independent of wantFollowUp
-          const type = obs.value.includes('Type:') ? obs.value.split('Type:')?.[1]?.trim() : null;
+          const type = parseFollowUpValue(obs.value).type || null;
           followUpType = type && type !== 'null' ? type : (environment.isTurnServer ? 'Telemedicine' : null);
           this.followUp = {
             present: true,

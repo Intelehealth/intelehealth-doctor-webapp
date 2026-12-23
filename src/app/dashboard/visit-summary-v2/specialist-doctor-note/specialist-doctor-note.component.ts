@@ -6,6 +6,8 @@ import { doctorDetails } from 'src/config/constant';
 import { environment } from 'src/environments/environment';
 import { getCacheData, isFeaturePresent } from 'src/app/utils/utility-functions';
 import { VisitModel } from 'src/app/model/model';
+import { AppConfigService } from 'src/app/services/app-config.service';
+import { TurnLayout } from '../turn-layout';
 import { CoreService } from 'src/app/services/core/core.service';
 import {
   DiagnosisOption, DraftAdvice, DraftDiagnosis, DraftInstruction, DraftMedication, DraftReferral,
@@ -39,6 +41,8 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
   @Input() patientPhoneNo = '';
   @Input() visit!: VisitModel;
   @Input() visitCompleted = false;
+  /** Visit ended (stopDatetime set): on Turn it is auto-ended once the prescription is shared. */
+  @Input() visitEnded = false;
 
   /** Kaleyra call to the visit's health worker — hidden for MCC users, as in the old Visit Summary. */
   hwPhoneNo = '';
@@ -59,6 +63,8 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
   readonly isTurnServer = !!environment.isTurnServer;
   /** The View Prescription button is shown only on NAS. */
   readonly isNasBrand = environment.brandName === 'NAS';
+  /** Turn Server on (Admin Actions): visit auto-ended after sharing -> only View Prescription. */
+  readonly layout: TurnLayout;
 
   prescriptionShared: boolean = false;
   collapsed: Record<string, boolean> = {};
@@ -123,8 +129,11 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
   constructor(
     private v2Service: VisitSummaryV2Service,
     private coreService: CoreService,
-    private router: Router
-  ) {}
+    private router: Router,
+    private appConfigService: AppConfigService
+  ) {
+    this.layout = new TurnLayout(this.appConfigService);
+  }
 
   ngOnInit(): void {
     this.diagnosisSearch$.pipe(
@@ -252,7 +261,12 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
   }
 
   deleteDiagnosis(index: number, uuid?: string): void {
-    this.v2Service.removeDraftItem(this.diagnoses, index, uuid);
+    const name = this.diagnoses[index]?.name;
+    this.v2Service.removeDraftItem(this.diagnoses, index, uuid, () => {
+      if (uuid && !isFeaturePresent('dp_diagnosis_secondary')) {
+        this.v2Service.removeManualDiagnoses(this.visitUuid, [name]).subscribe();
+      }
+    });
   }
 
   addNote(): void {
@@ -542,7 +556,14 @@ export class SpecialistDoctorNoteComponent implements OnInit, OnChanges {
       next: (res) => {
         if (!res) { this.showShareError(); return; }
         this.prescriptionShared = true;
-        this.showShareSuccess();
+        // Turn: notify the patient on WhatsApp, then end the visit once Turn has answered.
+        this.v2Service.notifyTurnAndEndVisit(this.visitUuid, false, () => this.visitEnded = true);
+        // Turn: doctor intake feedback first (skipped elsewhere), then the success modal.
+        this.coreService.openDoctorIntakeFeedbackModal({
+          visitUuid: this.visitUuid,
+          patientUuid: this.patientUuid,
+          doctorUuid: this.provider?.uuid,
+        }).subscribe(() => this.showShareSuccess());
       },
       error: () => this.showShareError()
     });

@@ -14,11 +14,12 @@
           <span class="vs2-meta-label">Age</span>
           <span class="vs2-meta-value">{{ patient.age }}</span>
         </div>
-        <div class="vs2-meta-item">
+        <!-- Turn: Allergies and Date of Birth are not shown; everything else as in the v2 design -->
+        <div class="vs2-meta-item" *ngIf="layout.showIdaOnly">
           <span class="vs2-meta-label">Weight</span>
           <span class="vs2-meta-value">{{ patient.weight }}</span>
         </div>
-        <div class="vs2-meta-item">
+        <div class="vs2-meta-item" *ngIf="layout.showIdaOnly">
           <span class="vs2-meta-label">Allergies</span>
           <div class="vs2-allergies">
             <span class="vs2-chip vs2-chip-red" *ngFor="let a of visibleAllergies">{{ a }}</span>
@@ -27,6 +28,11 @@
                     (click)="toggleAllAllergies()">{{ showAllAllergies ? 'Show less' : '+' + patient.extraAllergiesCount + ' more' }}</button>
             <span class="vs2-meta-value" *ngIf="!patient.allergies?.length">NA</span>
           </div>
+        </div>
+        <!-- Turn: address in the header (old visit summary fields) -->
+        <div class="vs2-meta-item" *ngFor="let row of headerAddress">
+          <span class="vs2-meta-label">{{ row.label }}</span>
+          <span class="vs2-meta-value">{{ row.value }}</span>
         </div>
         <div class="vs2-meta-item" *ngIf="patient.abhaNumber">
           <span class="vs2-meta-label">ABHA Number</span>
@@ -61,7 +67,7 @@
 
   <div class="vs2-patient-full" *ngIf="showFullDetails">
     <div class="vs2-full-left">
-      <div class="vs2-full-block">
+      <div class="vs2-full-block" *ngIf="layout.showIdaOnly">
         <span class="vs2-meta-label">All Allergies</span>
         <div class="vs2-allergies vs2-allergies-wrap">
           <span class="vs2-chip"
@@ -88,11 +94,12 @@
 
     <div class="vs2-full-right">
       <div class="vs2-full-toprow">
-        <div class="vs2-meta-item">
+        <!-- Turn: Occupation only under the Other tab, as in the old visit summary -->
+        <div class="vs2-meta-item" *ngIf="layout.showIdaOnly">
           <span class="vs2-meta-label">Occupation</span>
           <span class="vs2-meta-value">{{ patient.occupation }}</span>
         </div>
-        <div class="vs2-meta-item">
+        <div class="vs2-meta-item" *ngIf="layout.showIdaOnly">
           <span class="vs2-meta-label">Date of Birth</span>
           <span class="vs2-meta-value">{{ patient.dateOfBirth }}</span>
         </div>
@@ -106,7 +113,7 @@
       </div>
 
       <div class="vs2-full-grid" *ngIf="activeFullDetailsTab === 'Address'">
-        <div class="vs2-meta-item" *ngFor="let row of patient.address">
+        <div class="vs2-meta-item" *ngFor="let row of addressRows">
           <span class="vs2-meta-label">{{ row.label }}</span>
           <span class="vs2-meta-value">{{ row.value }}</span>
         </div>
