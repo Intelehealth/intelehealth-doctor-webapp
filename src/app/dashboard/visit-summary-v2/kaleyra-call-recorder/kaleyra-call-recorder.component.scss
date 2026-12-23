@@ -52,6 +52,15 @@
   border-radius: 12px;
 }
 
+.kcr-speaker-warn {
+  background: #fdecec;
+  border-color: #e7a3a3;
+
+  .kcr-speaker-icon {
+    color: #c43d3d;
+  }
+}
+
 .kcr-speaker-icon {
   flex-shrink: 0;
   font-size: 28px;

@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, Subject } from 'rxjs';
 import { AiddxLibraryModule, AiddxService, AiTxService, AillmddxComponent, AillmtxMedicationComponent, AillmtxAdviceComponent, AillmtxTestComponent, AillmtxFollowupComponent, AillmtxReferralComponent, ENVIRONMENT, CONFIG_SERVICE } from 'aiddx-library';
 import { stripAiNotePrefix } from 'src/app/utils/voice-transcript';
+import { isSakshamaStudyOn } from 'src/app/utils/sakshama-flags';
 import { getCacheData, isFeaturePresent, getSourceEncounterUuids } from 'src/app/utils/utility-functions';
 import { environment } from 'src/environments/environment';
 import { AppConfigService } from 'src/app/services/app-config.service';
@@ -94,6 +95,7 @@ class PickDateAdapter extends NativeDateAdapter {
   schemas: [NO_ERRORS_SCHEMA]
 })
 export class DiagnosisComponent implements OnInit, OnDestroy, OnChanges {
+  readonly sakshamaDiagnosisOnly = isSakshamaStudyOn();
   @ViewChild(AillmddxComponent) aillmddxComponent: AillmddxComponent;
   @ViewChild(AillmtxMedicationComponent) aillmtxMedicationComponent: AillmtxMedicationComponent;
   @ViewChild(AillmtxAdviceComponent) aillmtxAdviceComponent: AillmtxAdviceComponent;

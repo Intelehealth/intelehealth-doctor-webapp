@@ -136,6 +136,17 @@
         </span>
       </div>
     </li>
+    <li *ngIf="canStartStandaloneRecording && !(recordingActive$ | async)">
+      <div class="vs2-form-row">
+        <span class="vs2-field-label">Record consultation</span>
+        <span class="vs2-connect-actions">
+          <button type="button" class="vs2-icon-circle" data-test-id="btnStartStandaloneRecording" (click)="startStandaloneRecording()">
+            <img src="assets/svgs/microphone.svg" alt="Record consultation" />
+          </button>
+          <span class="vs2-connect-hint">Record the consultation audio</span>
+        </span>
+      </div>
+    </li>
     <li>
       <div class="vs2-form-row">
         <span class="vs2-field-label">Have you spoken with the patient directly?</span>
@@ -378,13 +389,14 @@
   </div>
 </section>
 
-<section id="section-dn-medication" class="vs2-section-card">
+<section id="section-dn-medication" class="vs2-section-card" [class.vs2-sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('medication')">
     <img class="vs2-section-icon-img" src="assets/svgs/medication.svg" alt="" />
     <span>Medication</span>
     <mat-icon class="vs2-chevron">{{ collapsed['medication'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
+  <p class="vs2-namco-note" *ngIf="sakshamaDiagnosisOnly">Not required for this study</p>
   <div class="vs2-section-body" *ngIf="!collapsed['medication']">
 
   <div class="vs2-ai-dx-head">
@@ -568,13 +580,14 @@
   </div>
 </section>
 
-<section id="section-dn-advice" class="vs2-section-card">
+<section id="section-dn-advice" class="vs2-section-card" [class.vs2-sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('advice')">
     <img class="vs2-section-icon-img" src="assets/svgs/advice.svg" alt="" />
     <span>Advice</span>
     <mat-icon class="vs2-chevron">{{ collapsed['advice'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
+  <p class="vs2-namco-note" *ngIf="sakshamaDiagnosisOnly">Not required for this study</p>
   <div class="vs2-section-body" *ngIf="!collapsed['advice']">
 
   <ng-container *ngIf="showAiAdvice && aiAdvices.length">
@@ -650,13 +663,14 @@
 </section>
 
 <!-- Mobilab on: the Test section (testing facility + Mobilab tests) replaces Investigations -->
-<section id="section-dn-test" class="vs2-section-card" *ngIf="mobilabEnabled">
+<section id="section-dn-test" class="vs2-section-card" [class.vs2-sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" *ngIf="mobilabEnabled">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('test')">
     <img class="vs2-section-icon-img" src="assets/svgs/test.svg" alt="" />
     <span>Test</span>
     <mat-icon class="vs2-chevron">{{ collapsed['test'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
+  <p class="vs2-namco-note" *ngIf="sakshamaDiagnosisOnly">Not required for this study</p>
   <div class="vs2-section-body" *ngIf="!collapsed['test']">
     <app-mobilab-test
       [patientUuid]="patientUuid"
@@ -668,13 +682,14 @@
   </div>
 </section>
 
-<section id="section-dn-test" class="vs2-section-card" *ngIf="!mobilabEnabled">
+<section id="section-dn-test" class="vs2-section-card" [class.vs2-sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" *ngIf="!mobilabEnabled">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('test')">
     <img class="vs2-section-icon-img" src="assets/svgs/test.svg" alt="" />
     <span>Investigations</span>
     <mat-icon class="vs2-chevron">{{ collapsed['test'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
+  <p class="vs2-namco-note" *ngIf="sakshamaDiagnosisOnly">Not required for this study</p>
   <div class="vs2-section-body" *ngIf="!collapsed['test']">
 
   <ng-container *ngIf="showAiTests && aiTests.length">
@@ -730,6 +745,7 @@
 
 <app-namco-referral-out
   *ngIf="namcoReferralEnabled"
+  [class.vs2-sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null"
   [patientUuid]="patientUuid"
   [visitUuid]="visitUuid"
   [visitNoteUuid]="visitNoteUuid"
@@ -738,14 +754,16 @@
   [prescriptionShared]="prescriptionShared"
   (namcoSelected)="onNamcoSelected()">
 </app-namco-referral-out>
+<p class="vs2-namco-note" *ngIf="sakshamaDiagnosisOnly && namcoReferralEnabled">Not required for this study</p>
 
-<section id="section-dn-referral" class="vs2-section-card" *ngIf="!namcoReferralEnabled">
+<section id="section-dn-referral" class="vs2-section-card" [class.vs2-sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null" *ngIf="!namcoReferralEnabled">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('referral')">
     <img class="vs2-section-icon-img" src="assets/svgs/referal.svg" alt="" />
     <span>Referral-Out</span>
     <mat-icon class="vs2-chevron">{{ collapsed['referral'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
+  <p class="vs2-namco-note" *ngIf="sakshamaDiagnosisOnly">Not required for this study</p>
   <div class="vs2-section-body" *ngIf="!collapsed['referral']">
 
   <ng-container *ngIf="showAiReferral && aiReferrals.length">
@@ -831,13 +849,14 @@
   </div>
 </section>
 
-<section id="section-dn-followup" class="vs2-section-card">
+<section id="section-dn-followup" class="vs2-section-card" [class.vs2-sakshama-disabled]="sakshamaDiagnosisOnly" [attr.inert]="sakshamaDiagnosisOnly ? '' : null">
   <div class="vs2-section-title vs2-section-toggle" (click)="toggleSection('followup')">
     <img class="vs2-section-icon-img" src="assets/svgs/follow-up.svg" alt="" />
     <span>Follow-up</span>
     <mat-icon class="vs2-chevron">{{ collapsed['followup'] ? 'expand_more' : 'expand_less' }}</mat-icon>
   </div>
   <div class="vs2-divider"></div>
+  <p class="vs2-namco-note" *ngIf="sakshamaDiagnosisOnly">Not required for this study</p>
   <div class="vs2-section-body" *ngIf="!collapsed['followup']">
 
   <p class="vs2-namco-note" *ngIf="isNamcoReferralConfirmed">
@@ -947,6 +966,11 @@
   [patientUuid]="patientUuid" [visitUuid]="visitUuid" [encounterUuid]="visitNoteUuid"
   [readonly]="visitCompleted || visitReferred">
 </app-abdm-doctor-documents>
+
+<app-prescription-image *ngIf="prescriptionImageUploadEnabled" layout="section"
+  [patientUuid]="patientUuid" [visitUuid]="visitUuid" [encounterUuid]="visitNoteUuid"
+  [readonly]="visitCompleted || visitReferred">
+</app-prescription-image>
 
 <div class="vs2-share-row">
   <button class="vs2-btn-primary" (click)="sharePrescription()">

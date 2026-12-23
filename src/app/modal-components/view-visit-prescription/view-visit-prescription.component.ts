@@ -18,6 +18,7 @@ import { AppConfigService } from 'src/app/services/app-config.service';
 import { calculateBMI, getAge, getFieldValueByLanguage, isFeaturePresent, isValidBase64Image, obsParse, getPatientDisplayId, PatientDisplayId, getPrescriptionSourceEncounterUuids, isNamcoDoctor, getCacheData, splitTestValue } from 'src/app/utils/utility-functions';
 import { checkIsEnabled, placeAfter, VISIT_SECTIONS } from 'src/app/utils/visit-sections';
 import { buildBpReadings, BpReading, isBpVital } from 'src/app/utils/bp-readings';
+import { isSakshamaStudyOn } from 'src/app/utils/sakshama-flags';
 import diagnostics from '../../core/data/diagnostics';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
@@ -33,6 +34,7 @@ export class ViewVisitPrescriptionComponent implements OnInit, OnDestroy {
   @Input() download: Observable<any>;
 
   visit: VisitModel;
+  readonly prescriptionImageEnabled = isSakshamaStudyOn();
   patient: PatientModel;
   patientDisplayId: PatientDisplayId;
   // Show or hide the "OpenMRS ID" / "TMH Case Number" label next to the patient ID in the header. The ID itself is always shown.

@@ -1,36 +1,93 @@
-<div class="kcr-backdrop" *ngIf="call && phase === 'ready'" data-test-id="kaleyraCallRecorder">
+<div class="kcr-backdrop" *ngIf="call && showModal" data-test-id="kaleyraCallRecorder">
   <div class="kcr-modal" role="dialog" aria-modal="true" aria-labelledby="kcrModalTitle">
-    <div class="kcr-modal-head">
-      <h2 id="kcrModalTitle" class="kcr-modal-title">Record this Kaleyra call</h2>
-      <button type="button" class="kcr-close" aria-label="Close" data-test-id="btnKaleyraRecorderClose" (click)="dismiss()">
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
-    <p class="kcr-modal-text">Recording could not start automatically. Allow microphone access, put your phone on speaker, then start recording.</p>
-    <div class="kcr-speaker" data-test-id="kaleyraSpeakerPrompt">
-      <mat-icon class="kcr-speaker-icon">volume_up</mat-icon>
-      <div>
-        <div class="kcr-speaker-title">Put the call on speaker</div>
-        <div class="kcr-speaker-text">Turn on your phone's speaker and place the phone next to your computer for the whole call. The recording listens through your computer's microphone, so it can hear the health worker only through your phone's speaker.</div>
+    <ng-container *ngIf="phase === 'ready'">
+      <div class="kcr-modal-head">
+        <h2 id="kcrModalTitle" class="kcr-modal-title">{{ standaloneStart ? 'Record this consultation' : 'Record this Kaleyra call' }}</h2>
+        <button type="button" class="kcr-close" aria-label="Close" data-test-id="btnKaleyraRecorderClose" (click)="dismiss()">
+          <mat-icon>close</mat-icon>
+        </button>
       </div>
-    </div>
-    <div class="kcr-modal-actions">
-      <button type="button" class="kcr-btn" data-test-id="btnKaleyraRecordLater" (click)="dismiss()">Not now</button>
-      <button type="button" class="kcr-btn kcr-btn-primary" data-test-id="btnKaleyraRecordStart" (click)="start()">
-        <mat-icon>fiber_manual_record</mat-icon>Start recording
-      </button>
-    </div>
+      <p class="kcr-modal-text">{{ standaloneStart ? 'Allow microphone access, keep the patient\'s audio near your computer, then start recording.' : 'Recording could not start automatically. Allow microphone access, put your phone on speaker, then start recording.' }}</p>
+      <div class="kcr-speaker" data-test-id="kaleyraSpeakerPrompt">
+        <mat-icon class="kcr-speaker-icon">volume_up</mat-icon>
+        <div>
+          <div class="kcr-speaker-title">{{ standaloneStart ? 'Keep the patient\'s audio near your computer' : 'Put the call on speaker' }}</div>
+          <div class="kcr-speaker-text" *ngIf="standaloneStart">The recording listens through your computer's microphone, so keep the patient and health worker close to it for the whole consultation.</div>
+          <div class="kcr-speaker-text" *ngIf="!standaloneStart">Turn on your phone's speaker and place the phone next to your computer for the whole call. The recording listens through your computer's microphone, so it can hear the health worker only through your phone's speaker.</div>
+        </div>
+      </div>
+      <div class="kcr-modal-actions">
+        <button type="button" class="kcr-btn" data-test-id="btnKaleyraRecordLater" (click)="dismiss()">Not now</button>
+        <button type="button" class="kcr-btn kcr-btn-primary" data-test-id="btnKaleyraRecordStart" (click)="start()">
+          <mat-icon>fiber_manual_record</mat-icon>Start recording
+        </button>
+      </div>
+    </ng-container>
+    <ng-container *ngIf="phase === 'mic-waiting'">
+      <div class="kcr-modal-head">
+        <h2 id="kcrModalTitle" class="kcr-modal-title">Allow microphone access</h2>
+        <button type="button" class="kcr-close" aria-label="Close" data-test-id="btnKaleyraRecorderClose" (click)="dismiss()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="kcr-speaker" data-test-id="kaleyraMicWaiting">
+        <mat-icon class="kcr-speaker-icon">mic</mat-icon>
+        <div>
+          <div class="kcr-speaker-title">Click Allow in your browser's pop-up</div>
+          <div class="kcr-speaker-text">Recording starts as soon as you allow the microphone. Nothing is recorded until then.</div>
+        </div>
+      </div>
+      <div class="kcr-modal-actions">
+        <button type="button" class="kcr-btn" data-test-id="btnKaleyraMicCancel" (click)="dismiss()">Cancel</button>
+      </div>
+    </ng-container>
+    <ng-container *ngIf="phase === 'mic-blocked'">
+      <div class="kcr-modal-head">
+        <h2 id="kcrModalTitle" class="kcr-modal-title">Microphone access needed</h2>
+        <button type="button" class="kcr-close" aria-label="Close" data-test-id="btnKaleyraRecorderClose" (click)="dismiss()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <p class="kcr-modal-text">Recording has not started.</p>
+      <div class="kcr-speaker kcr-speaker-warn" data-test-id="kaleyraMicBlocked">
+        <mat-icon class="kcr-speaker-icon">mic_off</mat-icon>
+        <div [ngSwitch]="micBlockedReason">
+          <ng-container *ngSwitchCase="'denied'">
+            <div class="kcr-speaker-title">The browser has blocked the microphone</div>
+            <div class="kcr-speaker-text">Click the lock icon next to the web address, set Microphone to Allow, then click Try again. Recording starts on its own once access is allowed.</div>
+          </ng-container>
+          <ng-container *ngSwitchCase="'no-device'">
+            <div class="kcr-speaker-title">No microphone found</div>
+            <div class="kcr-speaker-text">Connect a microphone or headset, then click Try again.</div>
+          </ng-container>
+          <ng-container *ngSwitchCase="'unsupported'">
+            <div class="kcr-speaker-title">This browser cannot record audio</div>
+            <div class="kcr-speaker-text">Open this page in the latest Chrome or Edge to record the consultation.</div>
+          </ng-container>
+          <ng-container *ngSwitchDefault>
+            <div class="kcr-speaker-title">The microphone could not be started</div>
+            <div class="kcr-speaker-text">Check that a microphone is connected and allowed for this site, and that no other app is using it, then click Try again.</div>
+          </ng-container>
+        </div>
+      </div>
+      <div class="kcr-modal-actions">
+        <button type="button" class="kcr-btn" data-test-id="btnKaleyraRecordLater" (click)="dismiss()">Not now</button>
+        <button *ngIf="micBlockedReason !== 'unsupported'" type="button" class="kcr-btn kcr-btn-primary" data-test-id="btnKaleyraMicRetry" (click)="start()">
+          <mat-icon>mic</mat-icon>Try again
+        </button>
+      </div>
+    </ng-container>
   </div>
 </div>
 
-<div class="kcr-bar kcr-bar-live" *ngIf="call && phase !== 'ready'" role="region" aria-label="Kaleyra call recording" data-test-id="kaleyraCallRecorderBar">
+<div class="kcr-bar kcr-bar-live" *ngIf="call && !showModal" role="region" [attr.aria-label]="standaloneStart ? 'Consultation recording' : 'Kaleyra call recording'" data-test-id="kaleyraCallRecorderBar">
   <div class="kcr-head">
     <span class="kcr-dot" [class.kcr-dot-live]="phase === 'recording' || phase === 'starting'" [class.kcr-dot-paused]="phase === 'paused'"></span>
     <span class="kcr-title">{{ phase === 'paused' ? 'Recording paused' : (phase === 'starting' ? 'Recording starting...' : 'Recording') }}</span>
     <span class="kcr-time" data-test-id="kaleyraRecorderTime">{{ elapsedLabel }}</span>
   </div>
-  <p class="kcr-notice" data-test-id="kaleyraRecordingNotice">Recording started when you placed the call. Everything near your microphone is recorded.</p>
-  <p class="kcr-hint"><mat-icon>volume_up</mat-icon>Keep your phone on speaker</p>
+  <p class="kcr-notice" data-test-id="kaleyraRecordingNotice">{{ standaloneStart ? 'Recording started. Everything near your microphone is recorded.' : 'Recording started when you placed the call. Everything near your microphone is recorded.' }}</p>
+  <p class="kcr-hint" *ngIf="!standaloneStart"><mat-icon>volume_up</mat-icon>Keep your phone on speaker</p>
   <div class="kcr-actions">
     <button *ngIf="phase === 'recording'" type="button" class="kcr-btn" data-test-id="btnKaleyraRecordPause" (click)="pause()">
       <mat-icon>pause</mat-icon>Pause

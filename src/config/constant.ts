@@ -260,6 +260,7 @@ export const TESTING_FACILITIES = [
 
 export const conceptIds = {
   conceptAdditionlDocument : '07a816ce-ffc0-49b9-ad92-a1bf9bf5e2ba',
+  conceptPrescriptionImage: '32ebd4cf-f195-4cc3-b88d-734e827f2eea',
   conceptPhysicalExamination : '200b7a45-77bc-4986-b879-cc727f5f7d5b',
   conceptDiagnosis : '537bb20d-d09d-4f88-930b-cc45c7d662df',
   conceptNote : '162169AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',

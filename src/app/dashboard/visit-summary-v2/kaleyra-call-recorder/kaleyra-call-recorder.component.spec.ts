@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -13,16 +13,21 @@ describe('KaleyraCallRecorderComponent', () => {
   let fixture: ComponentFixture<KaleyraCallRecorderComponent>;
   let component: KaleyraCallRecorderComponent;
   let calls: Subject<KaleyraCallContext>;
+  let standalone: Subject<KaleyraCallContext>;
+  let active: BehaviorSubject<boolean>;
   let state: BehaviorSubject<VoicedocRecorderState>;
   let recorder: jasmine.SpyObj<VoicedocRecorderService>;
   let core: jasmine.SpyObj<CoreService>;
   let toastr: jasmine.SpyObj<ToastrService>;
   let config: any;
+  let micAccess: jasmine.Spy;
   const call: KaleyraCallContext = { visitUuid: 'v1', patientUuid: 'p1', doctorUuid: 'd1', chwUuid: 'c1' };
   const button = (id: string): HTMLButtonElement => fixture.nativeElement.querySelector(`[data-test-id="${id}"]`);
 
   beforeEach(() => {
     calls = new Subject<KaleyraCallContext>();
+    standalone = new Subject<KaleyraCallContext>();
+    active = new BehaviorSubject<boolean>(false);
     state = new BehaviorSubject<VoicedocRecorderState>('idle');
     recorder = jasmine.createSpyObj<VoicedocRecorderService>('VoicedocRecorderService', ['start', 'pause', 'resume', 'stop']);
     (recorder as any).state$ = state;
@@ -37,7 +42,7 @@ describe('KaleyraCallRecorderComponent', () => {
     TestBed.configureTestingModule({
       declarations: [KaleyraCallRecorderComponent],
       providers: [
-        { provide: VisitSummaryV2Service, useValue: { kaleyraCallStarted$: calls } },
+        { provide: VisitSummaryV2Service, useValue: { kaleyraCallStarted$: calls, standaloneRecordingRequested$: standalone, recordingActive$: active } },
         { provide: AppConfigService, useFactory: () => config },
         { provide: CoreService, useValue: core },
         { provide: ToastrService, useValue: toastr }
@@ -48,6 +53,7 @@ describe('KaleyraCallRecorderComponent', () => {
     });
     fixture = TestBed.createComponent(KaleyraCallRecorderComponent);
     component = fixture.componentInstance;
+    micAccess = spyOn(component, 'requestMicAccess').and.resolveTo('granted');
     fixture.detectChanges();
   });
 
@@ -189,5 +195,176 @@ describe('KaleyraCallRecorderComponent', () => {
     fixture.detectChanges();
     expect(toastr.error).toHaveBeenCalled();
     expect(button('btnKaleyraRecordStart')).toBeTruthy();
+  });
+
+  it('standalone request opens the modal with standalone wording and does not auto-start', () => {
+    standalone.next(call);
+    fixture.detectChanges();
+    expect(recorder.start).not.toHaveBeenCalled();
+    expect(component.standaloneStart).toBeTrue();
+    const modal = fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorder"]');
+    expect(modal).toBeTruthy();
+    expect(modal.textContent).toContain('Record this consultation');
+    expect(modal.textContent).not.toContain('call');
+    expect(modal.textContent).not.toContain('Kaleyra');
+  });
+
+  it('standalone Start recording starts the recorder, shows the bar and stops through the confirm', fakeAsync(() => {
+    standalone.next(call);
+    fixture.detectChanges();
+    button('btnKaleyraRecordStart').click();
+    flushMicrotasks();
+    expect(recorder.start).toHaveBeenCalledWith({ visitUuid: 'v1', patientUuid: 'p1', doctorUuid: 'd1', chwUuid: 'c1' }, 'mic');
+    state.next('recording');
+    fixture.detectChanges();
+    expect(toastr.info).toHaveBeenCalledWith('Recording started.');
+    const bar = fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorderBar"]');
+    expect(bar.textContent).not.toContain('call');
+    expect(fixture.nativeElement.querySelector('.kcr-hint')).toBeNull();
+    expect(active.value).toBeTrue();
+    core.openConfirmationDialog.and.returnValue({ afterClosed: () => of(true) } as any);
+    component.confirmStop();
+    tick();
+    expect(recorder.stop).toHaveBeenCalled();
+    expect(active.value).toBeFalse();
+  }));
+
+  it('standalone Not now closes the modal without recording', () => {
+    standalone.next(call);
+    fixture.detectChanges();
+    button('btnKaleyraRecordLater').click();
+    fixture.detectChanges();
+    expect(recorder.start).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorder"]')).toBeNull();
+  });
+
+  it('kaleyra start still auto-starts with the original wording', () => {
+    calls.next(call);
+    fixture.detectChanges();
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+    expect(component.standaloneStart).toBeFalse();
+    expect(toastr.info).toHaveBeenCalledWith('Recording started automatically. Put your phone on speaker near your computer.');
+  });
+
+  it('publishes the active state while recording and clears it after stop', fakeAsync(() => {
+    standalone.next(call);
+    component.start();
+    flushMicrotasks();
+    state.next('recording');
+    expect(active.value).toBeTrue();
+    core.openConfirmationDialog.and.returnValue({ afterClosed: () => of(true) } as any);
+    component.confirmStop();
+    tick();
+    expect(active.value).toBeFalse();
+  }));
+
+  it('shows an error toast and does not start a standalone recording when transcription is off', () => {
+    config.ai_llm_voice_transcript_section = false;
+    standalone.next(call);
+    expect(recorder.start).not.toHaveBeenCalled();
+    expect(toastr.error).toHaveBeenCalled();
+  });
+
+  it('ignores a malformed standalone context without throwing', () => {
+    expect(() => standalone.next(null as any)).not.toThrow();
+    expect(() => standalone.next({} as any)).not.toThrow();
+    expect(recorder.start).not.toHaveBeenCalled();
+  });
+
+  it('does not start a second recording while one is active', fakeAsync(() => {
+    standalone.next(call);
+    component.start();
+    flushMicrotasks();
+    standalone.next(call);
+    component.start();
+    flushMicrotasks();
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+    discardPeriodicTasks();
+  }));
+
+  it('standalone start waits for microphone permission before recording', fakeAsync(() => {
+    let grant: (value: any) => void = () => {};
+    micAccess.and.returnValue(new Promise(resolve => grant = resolve));
+    standalone.next(call);
+    fixture.detectChanges();
+    button('btnKaleyraRecordStart').click();
+    fixture.detectChanges();
+    expect(component.phase).toBe('mic-waiting');
+    expect(recorder.start).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraMicWaiting"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorderBar"]')).toBeNull();
+    grant('granted');
+    flushMicrotasks();
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+    discardPeriodicTasks();
+  }));
+
+  it('standalone shows the blocked prompt when the microphone is denied and retries on Try again', fakeAsync(() => {
+    micAccess.and.resolveTo('denied');
+    standalone.next(call);
+    component.start();
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(component.phase).toBe('mic-blocked');
+    expect(recorder.start).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraCallRecorderBar"]')).toBeNull();
+    const blocked = fixture.nativeElement.querySelector('[data-test-id="kaleyraMicBlocked"]');
+    expect(blocked.textContent).toContain('blocked the microphone');
+    micAccess.and.resolveTo('granted');
+    button('btnKaleyraMicRetry').click();
+    flushMicrotasks();
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+    discardPeriodicTasks();
+  }));
+
+  it('standalone shows the no-microphone message', fakeAsync(() => {
+    micAccess.and.resolveTo('no-device');
+    standalone.next(call);
+    component.start();
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-test-id="kaleyraMicBlocked"]').textContent).toContain('No microphone found');
+    expect(button('btnKaleyraMicRetry')).toBeTruthy();
+  }));
+
+  it('standalone hides Try again when the browser cannot record', fakeAsync(() => {
+    micAccess.and.resolveTo('unsupported');
+    standalone.next(call);
+    component.start();
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(component.phase).toBe('mic-blocked');
+    expect(button('btnKaleyraMicRetry')).toBeNull();
+  }));
+
+  it('standalone cancel while waiting for permission does not start recording later', fakeAsync(() => {
+    let grant: (value: any) => void = () => {};
+    micAccess.and.returnValue(new Promise(resolve => grant = resolve));
+    standalone.next(call);
+    component.start();
+    fixture.detectChanges();
+    button('btnKaleyraMicCancel').click();
+    grant('granted');
+    flushMicrotasks();
+    expect(recorder.start).not.toHaveBeenCalled();
+    expect(component.phase).toBe('ready');
+    expect(active.value).toBeFalse();
+  }));
+
+  it('standalone recorder error after permission shows the blocked prompt instead of a toast', fakeAsync(() => {
+    recorder.start.and.callFake(() => { state.next('error'); return Promise.resolve(); });
+    standalone.next(call);
+    component.start();
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(component.phase).toBe('mic-blocked');
+    expect(component.micBlockedReason).toBe('failed');
+    expect(toastr.error).not.toHaveBeenCalled();
+  }));
+
+  it('kaleyra auto start does not use the permission check', () => {
+    calls.next(call);
+    expect(micAccess).not.toHaveBeenCalled();
+    expect(recorder.start).toHaveBeenCalledTimes(1);
   });
 });
