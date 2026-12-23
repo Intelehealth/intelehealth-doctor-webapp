@@ -19,6 +19,7 @@ import { DiagnosisService } from 'src/app/services/diagnosis.service';
 import { AppointmentService } from 'src/app/services/appointment.service';
 import { EncounterService } from 'src/app/services/encounter.service';
 import { LinkService } from 'src/app/services/link.service';
+import { MindmapService } from 'src/app/services/mindmap.service';
 import { VisitSummaryHelperService } from 'src/app/services/visit-summary-helper.service';
 import { AppConfigService } from 'src/app/services/app-config.service';
 import { AiddxService, AiTxService } from 'aiddx-library';
@@ -32,6 +33,7 @@ import {
   DEFAULT_MEDICINE_DURATION_UNIT, DURATION_UNIT_IN_DAYS
 } from './doctor-note/doctor-note.constants';
 import { isNcdScreeningEncounter, NcdScreening, ncdPhotoObsUuids, parseNcdScreening } from '../ncd-screening/ncd-screening.model';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 export interface DraftDiagnosis { name: string; type: string; status: string; code: string; uuid: string; }
 export interface DiagnosisOption { name: string; code: string; }
@@ -74,6 +76,8 @@ export interface CurrentVisitData {
   patient: Patient;
   patientModel: PatientModel;
   clinicName: string;
+  /** Appointment slot time (slotJsDate) of this visit, '' when it has none. */
+  appointmentDate?: string;
   visitEnded: boolean;
   visitReferred: boolean;
   visitCompleted: boolean;
@@ -120,7 +124,8 @@ export class VisitSummaryV2Service {
     private providerService: ProviderService,
     private rolesService: NgxRolesService,
     private toastr: ToastrService,
-    private analytics: AnalyticsService
+    private analytics: AnalyticsService,
+    private mindmapService: MindmapService
   ) {}
 
   /** MCC users don't get the Kaleyra call button, as in the old Visit Summary. */
@@ -501,11 +506,21 @@ export class VisitSummaryV2Service {
     if (typeof value === 'string') {
       return value.trim() ? [{ speciality: '', facility: '', priority: '', reason: value.trim() }] : [];
     }
-    return (Array.isArray(value) ? value : []).map((r: any) => ({
-      speciality: r?.referral_to || '',
-      facility: r?.referral_facility || '',
+    if (value !== undefined && value !== null && !Array.isArray(value)) {
+      console.warn('AI referral ignored: unexpected response type', typeof value);
+    }
+    return (Array.isArray(value) ? value : []).filter((r: any) => {
+      if (!r || typeof r !== 'object') {
+        console.warn('AI referral item skipped: not an object');
+        return false;
+      }
+      const flag = r.referral_required;
+      return !(flag === false || (typeof flag === 'string' && flag.trim().toLowerCase() === 'false'));
+    }).map((r: any) => ({
+      speciality: typeof r.referral_to === 'string' ? r.referral_to.trim() : '',
+      facility: typeof r.referral_facility === 'string' ? r.referral_facility.trim() : '',
       priority: '',
-      reason: r?.remark || ''
+      reason: typeof r.remark === 'string' ? r.remark.trim() : ''
     })).filter((r: any) => !!r.speciality || !!r.reason);
   }
 
@@ -736,12 +751,12 @@ export class VisitSummaryV2Service {
 
   private followUpForPrescription(value: string): { suggested: string; date: string; time: string; reason: string } {
     if (this.isNoFollowUp(value)) { return { suggested: 'No', date: '', time: '', reason: '' }; }
-    const parts = value.split(',').filter(Boolean);
+    const parsed = parseFollowUpValue(value);
     return {
       suggested: 'Yes',
-      date: this.formatDate(parts[0]),
-      time: parts.find((p: string) => p.includes('Time:'))?.split('Time:')?.[1]?.trim() || '',
-      reason: parts.find((p: string) => p.includes('Remark:'))?.split('Remark:')?.[1]?.trim() || ''
+      date: this.formatDate(parsed.date),
+      time: parsed.time,
+      reason: parsed.reason
     };
   }
 
@@ -951,11 +966,11 @@ export class VisitSummaryV2Service {
       }
       let date = '', time = '', reason = '', type = '';
       if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-        const parts = obs.value.split(',').filter(Boolean);
-        date = this.toDateInput(parts[0]);
-        reason = parts.find((p: string) => p.includes('Remark:'))?.split('Remark:')?.[1]?.trim() || '';
-        time = parts.find((p: string) => p.includes('Time:'))?.split('Time:')?.[1]?.trim() || '';
-        type = parts.find((p: string) => p.includes('Type:'))?.split('Type:')?.[1]?.trim() || '';
+        const parsed = parseFollowUpValue(obs.value);
+        date = this.toDateInput(parsed.date);
+        reason = parsed.reason;
+        time = parsed.time;
+        type = parsed.type;
         if (type === 'null') { type = ''; }
         if (reason === 'null') { reason = ''; }
       } else {
@@ -987,9 +1002,17 @@ export class VisitSummaryV2Service {
     return this.conceptAnswers(conceptIds.conceptInvestigationsTest);
   }
 
+  /**
+  * Letters needed before the Medication / Advice / Investigations search shows options.
+  * Turn: from the first letter, as the old Visit Summary. Other servers: the v2 default.
+  */
+  searchMinLength(defaultMin: number): number {
+    return this.appConfigService.isTurnServerEnabled ? 1 : defaultMin;
+  }
+
   searchOptions(options: string[], term: string): string[] {
     const query = (term || '').trim().toLowerCase();
-    if (query.length < ADVICE_SEARCH_MIN_LENGTH) { return []; }
+    if (query.length < this.searchMinLength(ADVICE_SEARCH_MIN_LENGTH)) { return []; }
     const starts = options.filter(o => o.toLowerCase().startsWith(query));
     const contains = options.filter(o => !o.toLowerCase().startsWith(query) && o.toLowerCase().includes(query));
     const results = [...starts, ...contains].slice(0, ADVICE_SEARCH_MAX_RESULTS);
@@ -1213,6 +1236,37 @@ export class VisitSummaryV2Service {
     return phoneNo ? `https://wa.me/${phoneNo.replace(/[^\d]/g, '')}` : null;
   }
 
+  removeManualDiagnoses(visitUuid: string, names: any): Observable<any> {
+    if (!visitUuid) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'no visit uuid' });
+      return of(null);
+    }
+    if (!Array.isArray(names)) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'names not an array' });
+      return of(null);
+    }
+    const seen = new Set<string>();
+    const clean: string[] = [];
+    names.forEach(n => {
+      if (typeof n !== 'string') { return; }
+      const name = n.trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) { return; }
+      seen.add(key);
+      clean.push(name);
+    });
+    if (!clean.length) {
+      console.warn('[ddx-manual-remove] skipped', { visitUuid, reason: 'no valid names' });
+      return of(null);
+    }
+    return this.diagnosisService.removeManualDiagnosis(visitUuid, clean).pipe(
+      catchError((err: any) => {
+        console.warn('[ddx-manual-remove] failed', { visitUuid, status: err?.status });
+        return of(null);
+      })
+    );
+  }
+
   /**
   * Send the visit's diagnoses to /ddx/manual — same payload as the old Visit Summary's
   * sendDiagnosisToManualDDxAPI(): every AI diagnosis with its AI rank (plus the doctor's type/status
@@ -1325,14 +1379,7 @@ export class VisitSummaryV2Service {
         { concept: '7a9cb7bc-9ab9-4ff0-ae82-7a1bd2cca93e', value: JSON.stringify(this.buildDoctorDetails(provider)) }
       ]
     }).pipe(tap(() => {
-      // Turn deployments only (no health worker to end the visit): prescription is shared ->
-      // end the visit (sets stopDatetime) so it moves from In-progress to Completed visits.
-      // A failure is logged and does not affect the share.
-      if (environment.isTurnServer) {
-        this.visitService.endVisit(visitUuid).subscribe({
-          error: (err) => console.error(`[visit-summary-v2] could not end visit ${visitUuid} after prescription share`, err),
-        });
-      }
+      // Turn: the visit is ended in notifyTurnAndEndVisit(), after Turn has answered.
       this.appointmentService.completeAppointment({ visitUuid }).subscribe({ error: () => {} });
       this.linkService.shortUrl(`/i/${visitUuid}`).subscribe({
         next: (res: ApiResponseModel) => {
@@ -1347,6 +1394,26 @@ export class VisitSummaryV2Service {
         error: () => {}
       });
     }));
+  }
+
+  /**
+  * Turn only (same as the old visit summary): notify the patient on WhatsApp that the
+  * prescription is ready, then end the visit. Turn saves the patient's held feedback before
+  * it answers, and OpenMRS rejects encounters dated after the visit's stop time, so the visit
+  * is ended only after Turn has answered. A failure is logged and does not affect the share.
+  * @param {string} visitUuid - Visit whose prescription was shared
+  * @param {boolean} resend - Update Prescription: send again even if already sent once
+  */
+  notifyTurnAndEndVisit(visitUuid: string, resend = false, onEnded?: () => void): void {
+    if (!this.appConfigService.isTurnServerEnabled || !visitUuid) { return; }
+    const endVisit = () => this.visitService.endVisit(visitUuid).subscribe({
+      next: () => onEnded?.(),
+      error: (err) => console.error(`[visit-summary-v2] could not end visit ${visitUuid} after prescription share`, err),
+    });
+    this.visitService.getVisitForPrescription(visitUuid).subscribe({
+      next: (freshVisit) => this.mindmapService.notifyPrescriptionOnTurn(visitUuid, freshVisit, resend, endVisit),
+      error: () => this.mindmapService.notifyPrescriptionOnTurn(visitUuid, undefined, resend, endVisit),
+    });
   }
 
   private buildDoctorDetails(provider: any): any {
@@ -1424,6 +1491,7 @@ export class VisitSummaryV2Service {
       patient: this.buildPatient(patient, vitals, patientHistory),
       patientModel: patient,
       clinicName,
+      appointmentDate: appointment?.data?.slotJsDate || '',
       // Turn: the exit survey holds the patient's WhatsApp feedback (saved before the doctor
       // shares), so only stopDatetime means the visit ended.
       visitEnded: environment.isTurnServer
@@ -1617,13 +1685,14 @@ export class VisitSummaryV2Service {
     if (!this.appConfigService.patient_diagnostics_section) { return []; }
     const vitalObs = this.getVitalObs(encounters);
     const config: VitalModel[] = [...(this.appConfigService.patient_diagnostics || [])];
-    // HbA1c and RBS drive the NCD flow, so they stand out.
+    // HbA1c and RBS drive the NCD flow, so they stand out on visits with NCD screening data.
+    const hasNcdData = !!this.appConfigService.ncd_section && encounters.some(isNcdScreeningEncounter);
     const isNcdTest = (d: VitalModel) => d.name === 'HbA1c' || d.key === 'random_blood_sugar';
     return config.map(d => ({
       label: d.name,
       value: this.getObsValue(d.uuid, d.key, vitalObs, config) || 'No information',
       bold: d.name === 'HbA1c',
-      highlight: !!this.appConfigService.ncd_section && isNcdTest(d)
+      highlight: hasNcdData && isNcdTest(d)
     }));
   }
 

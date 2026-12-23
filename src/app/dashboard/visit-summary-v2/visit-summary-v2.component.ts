@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { PatientModel, VisitModel } from 'src/app/model/model';
 import { doctorDetails, languages, visitTypes } from 'src/config/constant';
 import { TranslateService } from '@ngx-translate/core';
-import { deleteCacheData, getCacheData, isFeaturePresent, isNamcoDoctor, setCacheData } from 'src/app/utils/utility-functions';
+import { checkIfDateOldThanOneDay, deleteCacheData, getCacheData, isFeaturePresent, isNamcoDoctor, setCacheData } from 'src/app/utils/utility-functions';
 import { ABDM_M2_FEATURE } from 'src/app/abdm/abdm.constants';
 import { CoreService } from 'src/app/services/core/core.service';
 import { AppConfigService } from 'src/app/services/app-config.service';
@@ -23,6 +23,7 @@ import { PrimaryNoteViewComponent } from './primary-note-view/primary-note-view.
 import { SpecialistDoctorNoteComponent } from './specialist-doctor-note/specialist-doctor-note.component';
 import { DoctorNoteComponent } from './doctor-note/doctor-note.component';
 import { VISIT_SECTIONS } from 'src/app/utils/visit-sections';
+import { TurnLayout } from './turn-layout';
 import {
   CURRENT_VISITS_TITLE, PRIMARY_NOTE_TITLE, SPECIALIST_NOTE_TITLE
 } from './specialist-doctor-note/specialist-doctor-note.constants';
@@ -156,11 +157,23 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
 
   patientModel!: PatientModel;
   clinicName = '';
+  /** Appointment slot time of this visit ('' = none). */
+  appointmentDate = '';
   visitEnded = false;
   visitReferred = false;
   isVisitNoteProvider = false;
   visitNoteDoctorName = '';
   isMCCUser = false;
+
+  /** Turn only (AP2.0 sheet 1.3): "Appointment starts in" banner above the patient card, as the old page. */
+  get showAppointmentBanner(): boolean {
+    return !!this.appointmentDate && !!this.appConfigService?.isTurnServerEnabled;
+  }
+
+  /** Same text as the old page: time left, or "Due : <date time>" once the slot time has passed. */
+  get appointmentStartsIn(): string {
+    return checkIfDateOldThanOneDay(this.appointmentDate);
+  }
 
   get showVisitInProgressBanner(): boolean {
     return this.visitSummaryService.isVisitInProgressWithAnotherDoctor({
@@ -224,6 +237,7 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
     if (!this.additionalNotesEnabled) {
       this.sections = this.sections.filter(s => s.key !== 'notes');
     }
+    this.applyTurnLayout();
     const visitSummaryConfig = this.appConfigService?.patient_visit_summary;
     this.doctorNoteNav = [
       ...(visitSummaryConfig?.family_history_notes
@@ -247,6 +261,32 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
       this.chatDialogRef = undefined;
     }
     deleteCacheData(visitTypes.PATIENT_VISIT_PROVIDER);
+  }
+
+  /**
+  * Turn Server on: sidebar lists only the sections the old Visit Summary shows, with its wording
+  * (see TurnLayout); v2's own order and styling are kept. The cards follow the same rules.
+  */
+  private applyTurnLayout(): void {
+    const layout = new TurnLayout(this.appConfigService);
+    if (!layout.enabled) { return; }
+    this.sections = this.sections
+      .filter(s => s.key === 'refer' || layout.showSection(s.key))
+      .map(s => ({ ...s, label: layout.sectionTitle(s.key, s.label) }));
+
+    const hidden = new Set<string>([
+      ...(layout.showInteraction ? [] : ['interaction']),
+      ...(layout.showNote ? [] : ['note']),
+      ...(layout.showAdvice ? [] : ['advice']),
+      ...(layout.showFollowUp ? [] : ['followup']),
+    ]);
+    const testTitle = this.appConfigService?.mobilab_section ? 'Test' : 'Investigations';
+    this.doctorNoteNav = this.doctorNoteNav
+      .filter(item => !hidden.has(item.key.replace(/^dn-/, '')))
+      .map(item => {
+        const key = item.key.replace(/^dn-/, '');
+        return { ...item, label: key === 'test' ? testTitle : layout.noteTitle(key, item.label) };
+      });
   }
 
   private isVisitSectionEnabled(key: string): boolean {
@@ -386,6 +426,7 @@ export class VisitSummaryV2Component implements OnInit, OnDestroy {
     this.patientModel = data.patientModel;
     this.clinicName = data.clinicName;
     this.visitEnded = data.visitEnded;
+    this.appointmentDate = data.appointmentDate || '';
     this.visitReferred = data.visitReferred;
     this.isVisitNoteProvider = !!this.providerUuid && data.visitNoteProviderUuids.includes(this.providerUuid);
     this.visitNoteDoctorName = data.visitNoteDoctorName;

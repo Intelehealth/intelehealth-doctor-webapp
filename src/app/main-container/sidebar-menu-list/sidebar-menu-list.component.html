@@ -122,3 +122,15 @@
     <span data-test-id="labelReport">{{'Report' | translate}}</span>
   </a>
 </li>
+
+<!-- Listed only with Turn Server on (admin switch, else IS_TURN_SERVER env). Opened by URL while off: toast + back to admin. -->
+<ng-container *ngIf="isTurnServer">
+  <li class="nav-item" *ngxPermissionsOnly="['ORGANIZATIONAL: SYSTEM ADMINISTRATOR']" (click)="toggleSidebar()"
+      data-test-id="listItemDoctorAvailability">
+    <a class="nav-item-link" routerLink="/admin/doctor-availability" routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }" data-test-id="linkDoctorAvailability">
+      <img src="assets/svgs/menu-calendar.svg" alt="" data-test-id="iconDoctorAvailability">
+      <span class="label-compact" data-test-id="labelDoctorAvailability">{{'Doctor Availability' | translate}}</span>
+    </a>
+  </li>
+</ng-container>

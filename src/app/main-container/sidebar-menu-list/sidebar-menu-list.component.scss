@@ -1,0 +1,6 @@
+// Longer labels (e.g. "Doctor Availability") stay on one line in the sidebar.
+// !important: the shared sidebar label style is a deeper ::ng-deep rule in main-container.
+.label-compact {
+  font-size: 14px !important;
+  white-space: nowrap;
+}

@@ -52,6 +52,7 @@ import { AnalyticsService } from 'src/app/services/analytics.service';
 import { QueueGateResult, QueueService } from 'src/app/services/queue.service';
 import { AbdmService } from 'src/app/abdm/abdm.service';
 import { AbdmCareContextData } from 'src/app/abdm/abdm.models';
+import { parseFollowUpValue } from 'src/app/utils/follow-up-value';
 
 class PickDateAdapter extends NativeDateAdapter {
   format(date: Date, displayFormat: Object): string {
@@ -2700,19 +2701,19 @@ export class VisitSummaryComponent implements OnInit, OnDestroy, AfterViewInit {
         if (sourceEncounterUuids.includes(obs.encounter?.uuid)) {
           let followUpDate: string, followUpTime: any, followUpReason: any, wantFollowUp: string = 'No', followUpType: any;
           if (obs.value.includes('Time:') || obs.value.includes('Remark:')) {
-            const result = obs.value.split(',').filter(Boolean);
-            const remark = result.find((v: string) => v.includes('Remark:'))?.split('Remark:')?.[1]?.trim();
-            followUpDate = moment(result[0]).format('YYYY-MM-DD');
+            const parsed = parseFollowUpValue(obs.value);
+            const remark = parsed.reason;
+            followUpDate = moment(parsed.date).format('YYYY-MM-DD');
             followUpReason = remark ? remark : null;
             wantFollowUp = 'Yes';
 
             if (this.isFeatureAvailable('followUpTime')) {
-              const time = result.find((v: string) => v.includes('Time:'))?.split('Time:')?.[1]?.trim();
+              const time = parsed.time;
               followUpTime = time ? time : null;
             }
 
             if (this.isFeatureAvailable('followUpType')) {
-              const type = result.find((v: string) => v.includes('Type:'))?.split('Type:')?.[1]?.trim();
+              const type = parsed.type;
               followUpType = type && type !== 'null' ? type : null;
             }
           }

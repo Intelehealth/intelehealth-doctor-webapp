@@ -7,6 +7,23 @@
   <div class="vs2-divider"></div>
   <div class="vs2-section-body" *ngIf="!collapsed">
 
+  <ng-container *ngIf="showAiReferralChips">
+    <div class="vs2-ai-dx-head"><h4 class="vs2-ai-dx-title"><img src="assets/svgs/ai-sparkle.svg" alt="" /> AI-Suggested Referral</h4>
+    <button type="button" class="vs2-report-issue-btn" (click)="reportAiReferral.emit()" title="Report an issue with these suggestions">
+      <img src="assets/svgs/alert-triangle.svg" alt="" width="20" height="20" />
+    </button>
+    </div>
+    <div class="vs2-ai-disclaimer">
+      <b>Disclaimer:</b> This AI-generated suggestion is intended to support not replace your clinical judgment and may
+      not account for all relevant factors. Please use your own judgement before acting.
+    </div>
+    <div class="vs2-dx-quick-row">
+      <button class="vs2-dx-quick" [class.vs2-dx-quick-on]="isAiReferralAdded(r)" *ngFor="let r of aiReferrals" (click)="toggleAiReferral(r)">
+        <mat-icon>{{ isAiReferralAdded(r) ? 'check' : 'add' }}</mat-icon> {{ r.speciality || r.reason }}<ng-container *ngIf="r.speciality && r.facility"> - {{ r.facility }}</ng-container>
+      </button>
+    </div>
+  </ng-container>
+
   <ul class="vs2-bullet-list vs2-namco-list">
     <li>
       <div class="vs2-form-row">

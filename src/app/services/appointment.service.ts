@@ -50,6 +50,17 @@ export class AppointmentService {
   }
 
   /**
+  * Doctor availability for one day (admin "Doctor Availability" page, Turn only)
+  * @param {string} date - DD/MM/YYYY
+  * @return {Observable<any>}
+  */
+  getDoctorAvailability(date: string): Observable<any> {
+    return this.http.get(
+      `${this.baseURL}/turn-appointment/getDoctorAvailability?date=${encodeURIComponent(date)}`
+    );
+  }
+
+  /**
   * Get user slots
   * @param {string} userUuid - User uuid
   * @param {string} fromDate - From date
