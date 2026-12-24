@@ -45,7 +45,7 @@ jobs:
 
       - name: Set up SSH
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PRIVATE_KEY: ${{ secrets.N_SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
@@ -96,7 +96,7 @@ jobs:
         with:
           host: ${{ env.DEPLOY_HOST }}
           username: ${{ secrets.REMOTE_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
           source: "webapp_image.tar.gz"
           target: "/tmp"
 
@@ -105,7 +105,7 @@ jobs:
         with:
           host: ${{ env.DEPLOY_HOST }}
           username: ${{ secrets.REMOTE_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
           script: |
             set -e
             cd /tmp
