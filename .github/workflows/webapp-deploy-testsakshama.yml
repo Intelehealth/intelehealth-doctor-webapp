@@ -36,94 +36,94 @@ jobs:
       - name: Check deploy host secret
         run: |
           if [ -z "$DEPLOY_HOST" ]; then
-            echo "::error::SAKSHAMA_HOST secret is empty or not set; aborting deploy"
+            echo "::error::TESTSAKSHAMA_HOST secret is empty or not set; aborting deploy"
             exit 1
           fi
 
-name: Checkout Code
-uses: actions/checkout@v4
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
-name: Set up SSH
-env:
-  SSH_PRIVATE_KEY: ${{ secrets.N_SSH_PRIVATE_KEY }}
-run: |
-  mkdir -p ~/.ssh
-  printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-  chmod 600 ~/.ssh/id_rsa
-  ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.N_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
 
-name: Resolve target platform
-id: platform
-run: |
-  ARCH="$TARGET_ARCH"
-  if [ "$ARCH" = "auto" ]; then
-    MACHINE=$(ssh -i ~/.ssh/id_rsa "$REMOTE_USER@$DEPLOY_HOST" 'uname -m')
-    echo "Server reports: $MACHINE"
-    case "$MACHINE" in
-      x86_64|amd64)   ARCH=amd64 ;;
-      aarch64|arm64)  ARCH=arm64 ;;
-      armv7l|armv7)   ARCH=arm/v7 ;;
-      *)
-        echo "::error::Unsupported server architecture: $MACHINE"
-        exit 1
-        ;;
-    esac
-  fi
-  echo "platform=linux/$ARCH" >> "$GITHUB_OUTPUT"
-  echo "Building for linux/$ARCH"
+      - name: Resolve target platform
+        id: platform
+        run: |
+          ARCH="$TARGET_ARCH"
+          if [ "$ARCH" = "auto" ]; then
+            MACHINE=$(ssh -i ~/.ssh/id_rsa "$REMOTE_USER@$DEPLOY_HOST" 'uname -m')
+            echo "Server reports: $MACHINE"
+            case "$MACHINE" in
+              x86_64|amd64)   ARCH=amd64 ;;
+              aarch64|arm64)  ARCH=arm64 ;;
+              armv7l|armv7)   ARCH=arm/v7 ;;
+              *)
+                echo "::error::Unsupported server architecture: $MACHINE"
+                exit 1
+                ;;
+            esac
+          fi
+          echo "platform=linux/$ARCH" >> "$GITHUB_OUTPUT"
+          echo "Building for linux/$ARCH"
 
-name: Download .env via Native SCP
-run: |
-  scp -i ~/.ssh/id_rsa "$REMOTE_USER@$DEPLOY_HOST":/home/ubuntu/deploy/webapp/.env .env
+      - name: Download .env via Native SCP
+        run: |
+          scp -i ~/.ssh/id_rsa "$REMOTE_USER@$DEPLOY_HOST":/home/ubuntu/deploy/webapp/.env .env
 
-name: Set up QEMU (for non-amd64 builds)
-if: steps.platform.outputs.platform != 'linux/amd64'
-uses: docker/setup-qemu-action@v3
+      - name: Set up QEMU (for non-amd64 builds)
+        if: steps.platform.outputs.platform != 'linux/amd64'
+        uses: docker/setup-qemu-action@v3
 
-name: Set up Docker Buildx
-uses: docker/setup-buildx-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-name: Build and Save Docker Image
-run: |
-  docker buildx build \
-    --platform "${{ steps.platform.outputs.platform }}" \
-    --load \
-    -t intelehealth-webapp:latest .
-  docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
+      - name: Build and Save Docker Image
+        run: |
+          docker buildx build \
+            --platform "${{ steps.platform.outputs.platform }}" \
+            --load \
+            -t intelehealth-webapp:latest .
+          docker save intelehealth-webapp:latest | gzip > webapp_image.tar.gz
 
-name: Upload Image to Server
-uses: appleboy/scp-action@v0.1.7
-with:
-  host: ${{ env.DEPLOY_HOST }}
-  username: ${{ secrets.REMOTE_USER }}
-  key: ${{ secrets.N_SSH_PRIVATE_KEY }}
-  source: "webapp_image.tar.gz"
-  target: "/tmp"
+      - name: Upload Image to Server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ env.DEPLOY_HOST }}
+          username: ${{ secrets.REMOTE_USER }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
+          source: "webapp_image.tar.gz"
+          target: "/tmp"
 
-name: Deploy Container
-uses: appleboy/ssh-action@v1.0.3
-with:
-  host: ${{ env.DEPLOY_HOST }}
-  username: ${{ secrets.REMOTE_USER }}
-  key: ${{ secrets.N_SSH_PRIVATE_KEY }}
-  script: |
-    set -e
-    cd /tmp
-    gunzip -c webapp_image.tar.gz | docker load
+      - name: Deploy Container
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ env.DEPLOY_HOST }}
+          username: ${{ secrets.REMOTE_USER }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            cd /tmp
+            gunzip -c webapp_image.tar.gz | docker load
 
-    docker stop webapp-container || true
-    docker rm webapp-container || true
+            docker stop webapp-container || true
+            docker rm webapp-container || true
 
-    docker run -d \
-      --name webapp-container \
-      --restart unless-stopped \
-      -p 81:80 \
-      --env-file /home/ubuntu/deploy/webapp/.env \
-      intelehealth-webapp:latest
+            docker run -d \
+              --name webapp-container \
+              --restart unless-stopped \
+              -p 81:80 \
+              --env-file /home/ubuntu/deploy/webapp/.env \
+              intelehealth-webapp:latest
 
-    rm -f /tmp/webapp_image.tar.gz
-    docker image prune -f
+            rm -f /tmp/webapp_image.tar.gz
+            docker image prune -f
 
-name: Clean up SSH key
-if: always()
-run: rm -f ~/.ssh/id_rsa .env
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_rsa .env
