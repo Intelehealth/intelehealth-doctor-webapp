@@ -18,7 +18,7 @@ jobs:
         run: |
           # Create the .ssh directory and add the private key
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          echo "${{ secrets.N_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           
           # Add the server to known_hosts to prevent interactive prompts
@@ -40,7 +40,7 @@ jobs:
         with:
           host: ${{ secrets.NASSTAGINGNEW_HOST }}
           username: ${{ secrets.REMOTE_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
           source: "webapp_image.tar.gz"
           target: "/tmp"
 
@@ -50,7 +50,7 @@ jobs:
         with:
           host: ${{ secrets.NASSTAGINGNEW_HOST }}
           username: ${{ secrets.REMOTE_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
           script: |
             cd /tmp
             gunzip -c webapp_image.tar.gz | docker load
