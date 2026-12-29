@@ -80,7 +80,7 @@ jobs:
         env:
           DEPLOY_HOST: ${{ steps.resolve.outputs.host }}
           REMOTE_USER: ${{ secrets.REMOTE_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PRIVATE_KEY: ${{ secrets.N_SSH_PRIVATE_KEY }}
         run: |
           if [ -z "$DEPLOY_HOST" ] || [ -z "$REMOTE_USER" ] || [ -z "$SSH_PRIVATE_KEY" ]; then
             echo "Missing required deployment environment variables. Check DEPLOY_HOST, REMOTE_USER, and SSH_PRIVATE_KEY." >&2
@@ -121,7 +121,7 @@ jobs:
         with:
           host: ${{ steps.resolve.outputs.host }}
           username: ${{ secrets.REMOTE_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
           source: "webapp_image.tar.gz"
           target: "/home/ubuntu/deploy/webapp/"
 
@@ -130,7 +130,7 @@ jobs:
         with:
           host: ${{ steps.resolve.outputs.host }}
           username: ${{ secrets.REMOTE_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          key: ${{ secrets.N_SSH_PRIVATE_KEY }}
           script: |
             cd /home/ubuntu/deploy/webapp/
             chmod 644 webapp_image.tar.gz
