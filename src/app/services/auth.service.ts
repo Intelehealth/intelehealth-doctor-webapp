@@ -295,11 +295,12 @@ export class AuthService {
   /**
   * Reset password
   * @param {string} userUuid - User uuid
+  * @param {string} resetToken - Token returned by verify otp for forgot password
   * @param {string} newPassword - New password to set
   * @return {Observable<any>}
   */
-  resetPassword(userUuid: string, newPassword: string) {
-    return this.http.post(`${this.mindmapUrl}/auth/resetPassword/${userUuid}`, { newPassword });
+  resetPassword(userUuid: string, resetToken: string, newPassword: string) {
+    return this.http.post(`${this.mindmapUrl}/auth/resetPassword/${userUuid}`, { newPassword, resetToken });
   }
 
   /**

@@ -179,7 +179,7 @@ export class OtpVerificationComponent implements OnInit, OnDestroy {
     payload.otp = this.otpVerificationForm.value.otp;
     this.authService.verifyOtp(payload).subscribe((res: VerifyOtpResponseModel) => {
       if (res.success) {
-        this.router.navigate(['/session/setup-password'], { state: { username: this.cred, id: this.userUuid } });
+        this.router.navigate(['/session/setup-password'], { state: { username: this.cred, id: res.data?.userUuid ?? this.userUuid, resetToken: res.data?.resetToken } });
       } else {
         this.translationService.getTranslation(res.message, "Error",false);
       }
