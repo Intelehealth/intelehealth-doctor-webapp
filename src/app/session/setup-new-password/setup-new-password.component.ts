@@ -22,6 +22,7 @@ export class SetupNewPasswordComponent implements OnInit {
   visible2: boolean = false;
   username: string;
   userUuid: string;
+  resetToken: string;
   baseUrl: string = environment.baseURL;
   level: number = 1;
 
@@ -39,10 +40,11 @@ export class SetupNewPasswordComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const { username, id } = window.history.state;
+    const { username, id, resetToken } = window.history.state;
     this.username = username;
     this.userUuid = id;
-    if (!username && !id) {
+    this.resetToken = resetToken;
+    if (!id || !resetToken) {
       this.router.navigate(['/session/login']);
     }
 
@@ -74,7 +76,7 @@ export class SetupNewPasswordComponent implements OnInit {
       return;
     }
 
-    this.authService.resetPassword(this.userUuid, passwd).subscribe((res: ApiResponseModel) => {
+    this.authService.resetPassword(this.userUuid, this.resetToken, passwd).subscribe((res: ApiResponseModel) => {
       if (res.success) {
         this.coreService.openPasswordResetSuccessModal().subscribe((result) => {
           this.router.navigate(['/session/login']);

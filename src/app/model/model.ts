@@ -117,7 +117,8 @@ export interface VerifyOtpModel {
 
 export interface VerifyOtpResponseModel {
   success: boolean,
-  message: string
+  message: string,
+  data?: any
 }
 
 export interface ApiResponseModel {
